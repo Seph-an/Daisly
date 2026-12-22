@@ -85,9 +85,9 @@ export function Login() {
         onSubmit={form.handleSubmit(onSubmit)}
         noValidate
       >
-        <h1>{t('daisely_welcome', 'Welcome back')}</h1>
+        <h1>{t('daisly_welcome', 'Welcome back')}</h1>
         <p>
-          {t('daisely_login_intro', 'Sign in to your DaiselyPost workspace.')}
+          {t('daisly_login_intro', 'Sign in to your DaislyPost workspace.')}
         </p>
         <label htmlFor="login-email">{t('label_email', 'Email')}</label>
         <input
@@ -118,7 +118,7 @@ export function Login() {
             {...form.register('password')}
             type={showPassword ? 'text' : 'password'}
             autoComplete="current-password"
-            placeholder={t('daisely_password', 'Enter your password')}
+            placeholder={t('daisly_password', 'Enter your password')}
             aria-invalid={!!errors.password}
             aria-describedby={errors.password ? 'password-error' : undefined}
           />
@@ -153,7 +153,7 @@ export function Login() {
         )}
         <button className={styles.submit} type="submit" disabled={loading}>
           {loading
-            ? t('daisely_signing_in', 'Signing in…')
+            ? t('daisly_signing_in', 'Signing in…')
             : t('sign_in_1', 'Sign in')}
           {!loading && <span aria-hidden="true">→</span>}
         </button>

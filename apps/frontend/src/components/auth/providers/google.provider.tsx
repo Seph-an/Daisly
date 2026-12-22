@@ -43,7 +43,7 @@ export const GoogleProvider = ({ fullLabel = false }) => {
       </div>
       <span className={fullLabel ? '' : 'block xs:hidden'}>
         {fullLabel
-          ? t('daisely_google', 'Continue with Google')
+          ? t('daisly_google', 'Continue with Google')
           : t('google', 'Google')}
       </span>
     </button>

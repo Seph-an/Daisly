@@ -58,9 +58,9 @@ export default async function AuthLayout({
             ))}
           </div>
           <p>
-            {t('daisely_socials', 'All your socials,')}
+            {t('daisly_socials', 'All your socials,')}
             <br />
-            <strong>{t('daisely_calendar', 'one calendar.')}</strong>
+            <strong>{t('daisly_calendar', 'one calendar.')}</strong>
           </p>
         </aside>
       </main>

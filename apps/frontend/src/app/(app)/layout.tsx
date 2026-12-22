@@ -25,6 +25,15 @@ import { HtmlComponent } from '@gitroom/frontend/components/layout/html.componen
 import Script from 'next/script';
 import { ChangeDirClient } from '@gitroom/frontend/components/new-layout/change.dir.client';
 
+export const metadata = {
+  title: {
+    default: 'DaislyPost | Social Media Scheduling',
+    template: '%s | DaislyPost',
+  },
+  description:
+    'Plan, schedule, and publish social media posts across your channels from one calendar with DaislyPost.',
+};
+
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const cookieStore = await cookies();
   const language = cookieStore.get(cookieName)?.value || fallbackLng;
