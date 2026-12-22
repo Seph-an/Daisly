@@ -1,6 +1,7 @@
 name: Build
 on:
   push:
+    branches-ignore: [coolify/images]
   merge_group:
   pull_request:
 jobs:

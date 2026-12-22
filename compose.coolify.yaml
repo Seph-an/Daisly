@@ -2,9 +2,9 @@ x-postgres-image: &postgres-image postgres:17-alpine@sha256:84962f84a57fd2e6333d
 
 services:
   daisly:
-    build:
-      context: .
-      dockerfile: Dockerfile.dev
+    mem_limit: 3g
+    cpus: "2"
+    image: ghcr.io/seph-an/daisly@${DAISLY_IMAGE_DIGEST:?Set the SHA256 digest published by GitHub Actions}
     restart: unless-stopped
     expose: ["5000"]
     environment:
@@ -39,6 +39,8 @@ services:
       start_period: 120s
 
   database:
+    mem_limit: 768m
+    cpus: "0.5"
     image: *postgres-image
     restart: unless-stopped
     environment:
@@ -54,6 +56,8 @@ services:
       retries: 20
 
   cache:
+    mem_limit: 256m
+    cpus: "0.25"
     image: redis:7.2@sha256:6a8e28edea75d4d5e9c98447447cc6c69f5ddb451f79177b10d76e877a6bdee5
     restart: unless-stopped
     volumes:
@@ -65,6 +69,8 @@ services:
       retries: 20
 
   temporal-database:
+    mem_limit: 512m
+    cpus: "0.5"
     image: *postgres-image
     restart: unless-stopped
     environment:
@@ -79,6 +85,8 @@ services:
       retries: 20
 
   temporal:
+    mem_limit: 1g
+    cpus: "0.75"
     image: temporalio/auto-setup:1.28.1@sha256:607d68caa111338d754771efb876c92dfcdae06d056e4530bb31cd0f37406e6a
     restart: unless-stopped
     environment:
