@@ -3,7 +3,7 @@
 import { useCallback } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-export const GoogleProvider = () => {
+export const GoogleProvider = ({ fullLabel = false }) => {
   const fetch = useFetch();
   const t = useT();
   const gotoLogin = useCallback(async () => {
@@ -11,7 +11,8 @@ export const GoogleProvider = () => {
     window.location.href = link;
   }, []);
   return (
-    <div
+    <button
+      type="button"
       onClick={gotoLogin}
       className={`cursor-pointer flex-1 bg-white h-[52px] rounded-[10px] flex justify-center items-center text-[#0E0E0E] gap-[5px]`}
     >
@@ -40,7 +41,11 @@ export const GoogleProvider = () => {
           />
         </svg>
       </div>
-      <div className="block xs:hidden">{t('google', 'Google')}</div>
-    </div>
+      <span className={fullLabel ? '' : 'block xs:hidden'}>
+        {fullLabel
+          ? t('daisely_google', 'Continue with Google')
+          : t('google', 'Google')}
+      </span>
+    </button>
   );
 };

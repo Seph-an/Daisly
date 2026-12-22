@@ -3,8 +3,8 @@
 import { useForm, SubmitHandler, FormProvider } from 'react-hook-form';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import Link from 'next/link';
-import { Button } from '@gitroom/react/form/button';
-import { Input } from '@gitroom/react/form/input';
+import { EyeIcon } from '@gitroom/frontend/components/ui/icons';
+import styles from './auth.module.css';
 import { useMemo, useState } from 'react';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { LoginUserDto } from '@gitroom/nestjs-libraries/dtos/auth/login.user.dto';
@@ -24,6 +24,7 @@ type Inputs = {
 };
 export function Login() {
   const t = useT();
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [notActivated, setNotActivated] = useState(false);
   const {
@@ -47,120 +48,136 @@ export function Login() {
   const onSubmit: SubmitHandler<Inputs> = async (data) => {
     setLoading(true);
     setNotActivated(false);
-    const login = await fetchData('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({
-        ...data,
-        provider: 'LOCAL',
-      }),
-    });
-    if (login.status === 400) {
-      const errorMessage = await login.text();
-      if (errorMessage === 'User is not activated') {
+    try {
+      const login = await fetchData('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ ...data, provider: 'LOCAL' }),
+      });
+      if (login.ok) return;
+      if (
+        login.status === 400 &&
+        (await login.text()) === 'User is not activated'
+      ) {
         setNotActivated(true);
       } else {
-        form.setError('email', {
-          message: errorMessage,
+        form.setError('root', {
+          message: t(
+            'login_failed_retry',
+            'Sign-in failed. Check your email and password and try again.',
+          ),
         });
       }
-      setLoading(false);
+    } catch {
+      form.setError('root', {
+        message: t(
+          'login_network_error',
+          'Unable to connect. Please try again.',
+        ),
+      });
     }
+    setLoading(false);
   };
+  const { errors } = form.formState;
   return (
     <FormProvider {...form}>
-      <form className="flex-1 flex" onSubmit={form.handleSubmit(onSubmit)}>
-        <div className="flex flex-col flex-1">
-          <div>
-            <h1 className="text-[40px] font-[500] -tracking-[0.8px] text-start cursor-pointer">
-              {t('sign_in', 'Sign In')}
-            </h1>
-          </div>
-          <div className="text-[14px] mt-[32px] mb-[12px]">
-            {t('continue_with', 'Continue With')}
-          </div>
-          <div className="flex flex-col">
-            {isGeneral && genericOauth ? (
-              <OauthProvider />
-            ) : !isGeneral ? (
-              <GithubProvider />
-            ) : (
-              <div className="gap-[8px] flex">
-                <GoogleProvider />
-                {!!appleClientId && <AppleProvider />}
-                {!!neynarClientId && <FarcasterProvider />}
-                {billingEnabled && <WalletProvider />}
-              </div>
-            )}
-            <div className="h-[20px] mb-[24px] mt-[24px] relative">
-              <div className="absolute w-full h-[1px] bg-fifth top-[50%] -translate-y-[50%]" />
-              <div
-                className={`absolute z-[1] justify-center items-center w-full start-0 -top-[4px] flex`}
-              >
-                <div className="px-[16px]">{t('or', 'or')}</div>
-              </div>
-            </div>
-            <div className="flex flex-col gap-[12px]">
-              <div className="text-textColor">
-                <Input
-                  label="Email"
-                  translationKey="label_email"
-                  {...form.register('email')}
-                  type="email"
-                  placeholder={t('email_address', 'Email Address')}
-                />
-                <Input
-                  label="Password"
-                  translationKey="label_password"
-                  {...form.register('password')}
-                  autoComplete="off"
-                  type="password"
-                  placeholder={t('label_password', 'Password')}
-                />
-              </div>
-              {notActivated && (
-                <div className="bg-amber-500/10 border border-amber-500/30 rounded-[10px] p-4 mb-4">
-                  <p className="text-amber-400 text-sm mb-2">
-                    {t(
-                      'account_not_activated',
-                      'Your account is not activated yet. Please check your email for the activation link.'
-                    )}
-                  </p>
-                  <Link
-                    href="/auth/activate"
-                    className="text-amber-400 underline hover:font-bold text-sm"
-                  >
-                    {t('resend_activation_email', 'Resend Activation Email')}
-                  </Link>
-                </div>
-              )}
-              <div className="text-center mt-6">
-                <div className="w-full flex">
-                  <Button
-                    type="submit"
-                    className="flex-1 rounded-[10px] !h-[52px]"
-                    loading={loading}
-                  >
-                    {t('sign_in_1', 'Sign in')}
-                  </Button>
-                </div>
-                <p className="mt-4 text-sm">
-                  {t('don_t_have_an_account', "Don't Have An Account?")}&nbsp;
-                  <Link href="/auth" className="underline cursor-pointer">
-                    {t('sign_up', 'Sign Up')}
-                  </Link>
-                </p>
-                <p className="mt-4 text-sm">
-                  <Link
-                    href="/auth/forgot"
-                    className="underline hover:font-bold cursor-pointer"
-                  >
-                    {t('forgot_password', 'Forgot password')}
-                  </Link>
-                </p>
-              </div>
-            </div>
-          </div>
+      <form
+        className={styles.login}
+        onSubmit={form.handleSubmit(onSubmit)}
+        noValidate
+      >
+        <h1>{t('daisely_welcome', 'Welcome back')}</h1>
+        <p>
+          {t('daisely_login_intro', 'Sign in to your DaiselyPost workspace.')}
+        </p>
+        <label htmlFor="login-email">{t('label_email', 'Email')}</label>
+        <input
+          id="login-email"
+          {...form.register('email')}
+          type="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          aria-invalid={!!errors.email}
+          aria-describedby={errors.email ? 'email-error' : undefined}
+        />
+        {errors.email && (
+          <small role="alert" id="email-error">
+            {errors.email.message}
+          </small>
+        )}
+        <div className={styles.passwordLabel}>
+          <label htmlFor="login-password">
+            {t('label_password', 'Password')}
+          </label>
+          <Link href="/auth/forgot">
+            {t('forgot_password', 'Forgot password')}
+          </Link>
         </div>
+        <div className={styles.password}>
+          <input
+            id="login-password"
+            {...form.register('password')}
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            placeholder={t('daisely_password', 'Enter your password')}
+            aria-invalid={!!errors.password}
+            aria-describedby={errors.password ? 'password-error' : undefined}
+          />
+          <button
+            type="button"
+            aria-label={
+              showPassword
+                ? t('hide_password', 'Hide password')
+                : t('show_password', 'Show password')
+            }
+            onClick={() => setShowPassword(!showPassword)}
+          >
+            <EyeIcon />
+          </button>
+        </div>
+        {errors.password && (
+          <small role="alert" id="password-error">
+            {errors.password.message}
+          </small>
+        )}
+        {errors.root && <small role="alert">{errors.root.message}</small>}
+        {notActivated && (
+          <div className={styles.notice} role="alert">
+            {t(
+              'account_not_activated',
+              'Check your email for your activation link.',
+            )}{' '}
+            <Link href="/auth/activate">
+              {t('resend_activation_email', 'Resend activation email')}
+            </Link>
+          </div>
+        )}
+        <button className={styles.submit} type="submit" disabled={loading}>
+          {loading
+            ? t('daisely_signing_in', 'Signing in…')
+            : t('sign_in_1', 'Sign in')}
+          {!loading && <span aria-hidden="true">→</span>}
+        </button>
+        <div className={styles.divider}>{t('or', 'or')}</div>
+        <div className={styles.providers}>
+          {isGeneral && genericOauth ? (
+            <OauthProvider />
+          ) : !isGeneral ? (
+            <GithubProvider />
+          ) : (
+            <div className="gap-[8px] flex">
+              <GoogleProvider
+                fullLabel={!appleClientId && !neynarClientId && !billingEnabled}
+              />
+              {!!appleClientId && <AppleProvider />}
+              {!!neynarClientId && <FarcasterProvider />}
+              {billingEnabled && <WalletProvider />}
+            </div>
+          )}
+        </div>
+        <footer>
+          {t('don_t_have_an_account', "Don't have an account?")}{' '}
+          <Link href="/auth">{t('sign_up', 'Sign up')}</Link>
+        </footer>
       </form>
     </FormProvider>
   );

@@ -4,7 +4,7 @@ export const LogoTextComponent = () => (
   <span className="inline-flex items-center gap-2">
     <Logo size={33} className="shrink-0" />
     <span aria-hidden="true" className="text-[22px] font-semibold tracking-tight">
-      Daisly
+      DaiselyPost
     </span>
   </span>
 );
