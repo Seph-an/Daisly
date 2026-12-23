@@ -11,6 +11,8 @@ concurrency:
 
 jobs:
   publish:
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -46,3 +48,41 @@ jobs:
             NEXT_PUBLIC_VERSION=${{ github.sha }}
       - name: Record the immutable staging image
         run: echo 'DAISLY_IMAGE_DIGEST=${{ steps.image.outputs.digest }}' >> "$GITHUB_STEP_SUMMARY"
+
+  staging:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: coolify/staging-release
+          path: release
+      - name: Pin the published image for Coolify staging
+        env:
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          sed "s|ghcr.io/seph-an/daisly@.*|ghcr.io/seph-an/daisly@$DIGEST|" \
+            compose.coolify.yaml > release/compose.coolify.yaml
+          grep -Fxq "    image: ghcr.io/seph-an/daisly@$DIGEST" release/compose.coolify.yaml
+          cd release
+          # Never roll staging back when an older workflow is rerun.
+          head_sha=$(git ls-remote origin refs/heads/coolify/images | cut -f1)
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded build $GITHUB_SHA"
+            exit 0
+          fi
+          git add compose.coolify.yaml
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Deploy Daisly staging from $GITHUB_SHA"
+          git push origin HEAD:refs/heads/coolify/staging-release
