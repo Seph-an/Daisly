@@ -10,6 +10,16 @@ import { LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.com
 import { MantineWrapper } from '@gitroom/react/helpers/mantine.wrapper';
 import { Toaster } from '@gitroom/react/toaster/toaster';
 const ReturnUrlComponent = loadDynamic(() => import('./return.url.component'));
+const platforms = [
+  'instagram',
+  'linkedin',
+  'youtube',
+  'tiktok',
+  'facebook',
+  'pinterest',
+  'whatsapp',
+];
+
 export default async function AuthLayout({
   children,
 }: {
@@ -38,24 +48,28 @@ export default async function AuthLayout({
               alt=""
               unoptimized
             />
-            {[
-              'instagram',
-              'linkedin',
-              'youtube',
-              'tiktok',
-              'facebook',
-              'pinterest',
-            ].map((platform) => (
-              <span key={platform}>
-                <Image
-                  src={`/icons/platforms/${platform}.png`}
-                  width={48}
-                  height={48}
-                  alt=""
-                  unoptimized
-                />
-              </span>
-            ))}
+            <div className={styles.ring}>
+              {platforms.map((platform, index) => {
+                const angle = (2 * Math.PI * index) / platforms.length;
+                return (
+                  <span
+                    key={platform}
+                    style={{
+                      left: `${50 + 50 * Math.sin(angle)}%`,
+                      top: `${50 - 50 * Math.cos(angle)}%`,
+                    }}
+                  >
+                    <Image
+                      src={`/icons/platforms/${platform}.png`}
+                      width={48}
+                      height={48}
+                      alt=""
+                      unoptimized
+                    />
+                  </span>
+                );
+              })}
+            </div>
           </div>
           <p>
             {t('daisly_socials', 'All your socials,')}

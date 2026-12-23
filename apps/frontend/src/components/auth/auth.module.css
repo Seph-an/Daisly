@@ -24,6 +24,7 @@
   margin-bottom: 36px;
 }
 .brand span span {
+  color: var(--violet);
   font-weight: 800;
   letter-spacing: -0.05em;
 }
@@ -228,7 +229,11 @@
   transform: rotate(-12deg);
   filter: drop-shadow(0 13px 10px #472cb62b);
 }
-.orbit span {
+.ring {
+  position: absolute;
+  inset: 0;
+}
+.ring span {
   position: absolute;
   width: 19%;
   aspect-ratio: 1;
@@ -239,41 +244,26 @@
   box-shadow:
     0 8px 18px #3a207516,
     0 2px 3px #3a20750c;
-  transform: translate(-50%, -50%) rotate(var(--angle));
+  translate: -50% -50%;
 }
-.orbit span img {
+.ring span img {
   width: 58%;
   border-radius: 23%;
 }
-.orbit span:nth-of-type(1) {
-  left: 16%;
-  top: 13%;
-  --angle: -12deg;
+@keyframes revolve {
+  to {
+    transform: rotate(1turn);
+  }
 }
-.orbit span:nth-of-type(2) {
-  left: 70%;
-  top: 4%;
-  --angle: 9deg;
-}
-.orbit span:nth-of-type(3) {
-  left: 99%;
-  top: 42%;
-  --angle: 12deg;
-}
-.orbit span:nth-of-type(4) {
-  left: 84%;
-  top: 87%;
-  --angle: -9deg;
-}
-.orbit span:nth-of-type(5) {
-  left: 32%;
-  top: 97%;
-  --angle: 8deg;
-}
-.orbit span:nth-of-type(6) {
-  left: 1%;
-  top: 59%;
-  --angle: -8deg;
+@media (prefers-reduced-motion: no-preference) {
+  .ring,
+  .ring span {
+    animation: revolve 36s linear infinite;
+  }
+  /* Counter-rotate each tile to keep its logo upright. */
+  .ring span {
+    animation-direction: reverse;
+  }
 }
 .poster p {
   text-align: center;
