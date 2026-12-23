@@ -103,7 +103,7 @@ export const hours = Array.from(
 
 // The current time badge at the start of the now line
 const NowTime: FC<{ time: string }> = ({ time }) => (
-  <div className="rounded-[6px] bg-newTableTextFocused px-[6px] text-[12px] leading-[20px] font-[500] text-black whitespace-nowrap">
+  <div className="rounded-[6px] bg-btnPrimary px-[6px] text-[12px] leading-[20px] font-[500] text-white whitespace-nowrap">
     {time}
   </div>
 );
@@ -503,7 +503,7 @@ export const DayView = () => {
                 className={clsx(index > 0 && '-mt-[20px]')}
               />
             )}
-            <div className="text-center text-[14px] min-h-[21px] shrink-0">
+            <div className="planner-divider text-center text-[14px] min-h-[21px] shrink-0">
               {slotDate(startDate, option[0].time).format(
                 isUSCitizen() ? 'hh:mm A' : 'LT'
               )}
@@ -548,11 +548,12 @@ export const WeekView = () => {
   return (
     <div className="flex flex-col text-textColor flex-1">
       <div className="flex-1 relative">
-        <div className="grid [grid-template-columns:136px_repeat(7,_minmax(0,_1fr))] tablet:[grid-template-columns:72px_repeat(7,_minmax(100px,_1fr))] gap-[4px] rounded-[10px] absolute h-full start-0 top-0 w-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+        <div className="planner-grid grid [grid-template-columns:104px_repeat(7,_minmax(0,_1fr))] tablet:[grid-template-columns:72px_repeat(7,_minmax(100px,_1fr))] gap-[4px] rounded-[10px] absolute h-full start-0 top-0 w-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
           <div className="z-10 bg-newTableHeader flex justify-center items-center flex-col h-[62px] rounded-[8px] sticky top-0"></div>
           {localizedDays.map((day, index) => (
             <div
               key={day.name}
+              aria-current={day.date.isSame(newDayjs(), 'day') ? 'date' : undefined}
               className="p-2 text-center bg-newTableHeader flex justify-center items-center flex-col h-[62px] rounded-[8px] sticky top-0 z-[20]"
             >
               <div className="text-[14px] font-[500] text-newTableText">
@@ -568,7 +569,9 @@ export const WeekView = () => {
                 {day.day === newDayjs().format('L') && (
                   <div className="w-[6px] h-[6px] bg-newTableTextFocused rounded-full" />
                 )}
-                {day.day}
+                <time dateTime={day.date.format('YYYY-MM-DD')} title={day.day}>
+                  {day.date.format('D MMM')}
+                </time>
               </div>
             </div>
           ))}
@@ -651,11 +654,11 @@ export const MonthView = () => {
     <div className="flex flex-col text-textColor flex-1">
       <div className="flex-1 flex relative">
         {/* on phones the whole month fits the width, posts show as channel avatars */}
-        <div className="grid grid-cols-7 tablet:[grid-template-columns:repeat(7,_minmax(100px,_1fr))] mobile:!grid-cols-7 grid-rows-[62px_auto] mobile:grid-rows-[36px_auto] gap-[4px] mobile:gap-[2px] rounded-[10px] absolute start-0 top-0 overflow-auto w-full h-full scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary">
+        <div className="planner-grid planner-month grid grid-cols-7 tablet:[grid-template-columns:repeat(7,_minmax(100px,_1fr))] mobile:!grid-cols-7 grid-rows-[44px_auto] mobile:grid-rows-[36px_auto] gap-[4px] mobile:gap-[2px] rounded-[10px] absolute start-0 top-0 overflow-auto w-full h-full scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary">
           {localizedDays.map((day) => (
             <div
               key={day.name}
-              className="z-[20] p-2 mobile:p-0 bg-newTableHeader flex justify-center items-center flex-col h-[62px] mobile:h-[36px] rounded-[8px] sticky top-0"
+              className="z-[20] p-2 mobile:p-0 bg-newTableHeader flex justify-center items-center flex-col h-[44px] mobile:h-[36px] rounded-[8px] sticky top-0"
             >
               <div className="mobile:hidden">{day.name}</div>
               <div className="hidden mobile:block text-[13px]">{day.short}</div>
@@ -664,7 +667,8 @@ export const MonthView = () => {
           {calendarDays.map((date, index) => (
             <div
               key={index}
-              className="text-center items-center justify-center flex mobile:min-w-0"
+              data-month={date.label}
+              className="text-center items-center justify-center flex min-w-0"
             >
               <CalendarColumn
                 getDate={newDayjs(date.day).endOf('day')}
@@ -717,7 +721,7 @@ export const ListView = () => {
   if (listPosts.length === 0) {
     return (
       <div className="flex flex-col flex-1 items-center justify-center">
-        <div className="text-textColor text-[16px]">{emptyMessage}</div>
+        <div className="planner-empty text-textColor text-[16px]">{emptyMessage}</div>
       </div>
     );
   }
@@ -727,7 +731,7 @@ export const ListView = () => {
       <div className="absolute start-0 top-0 w-full h-full flex flex-col overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
         {groupedPosts.map(([dateKey, datePosts]) => (
           <Fragment key={dateKey}>
-            <div className="text-center text-[14px] min-h-[21px] text-textColor font-[500] mt-[10px]">
+            <div className="planner-divider text-center text-[14px] min-h-[21px] text-textColor font-[500] mt-[10px]">
               {newDayjs(dateKey).format(isUSCitizen() ? 'dddd, MMMM D, YYYY' : 'dddd, D MMMM YYYY')}
             </div>
             <div className="flex flex-col gap-[10px] mb-[20px] px-[10px]">
@@ -1021,7 +1025,7 @@ export const CalendarColumn: FC<{
   return (
     <div
       className={clsx(
-        'flex flex-col w-full min-h-full relative',
+        'planner-cell flex flex-col w-full min-h-full relative',
         isBeforeNow && 'repeated-strip',
         loading && 'animate-pulse',
         isBeforeNow
@@ -1033,7 +1037,7 @@ export const CalendarColumn: FC<{
       {display === 'month' && (
         <div
           className={clsx(
-            'pt-[3px] text-[14px] mobile:pt-[2px] mobile:text-[12px] flex justify-center'
+            'planner-date text-[13px] mobile:text-[12px] flex mobile:justify-center'
           )}
         >
           {/* every day number gets the same box so only today's is filled */}
@@ -1041,7 +1045,7 @@ export const CalendarColumn: FC<{
             className={clsx(
               'h-[24px] min-w-[24px] px-[5px] mobile:h-[20px] mobile:min-w-[20px] mobile:px-[4px] rounded-[6px] flex items-center justify-center',
               getDate.isSame(currentHour, 'day') &&
-                'bg-newTableTextFocused text-black font-[600]'
+                'bg-btnPrimary text-white font-[700]'
             )}
           >
             {getDate.date()}
@@ -1274,7 +1278,7 @@ const CalendarItem: FC<{
       // @ts-ignore
       ref={dragRef}
       className={clsx(
-        'w-full flex h-full flex-1 flex-col group',
+        'planner-post w-full flex h-full flex-1 flex-col group',
         'relative',
         state === 'ERROR' && 'rounded-[10px] ring-2 ring-red-500',
         state === 'PUBLISHED' && 'rounded-[10px] ring-2 ring-green-500'

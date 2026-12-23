@@ -258,7 +258,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .ring,
   .ring span {
-    animation: revolve 36s linear infinite;
+    animation: revolve 48s linear infinite;
   }
   /* Counter-rotate each tile to keep its logo upright. */
   .ring span {

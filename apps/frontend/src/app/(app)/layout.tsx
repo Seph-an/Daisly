@@ -26,6 +26,8 @@ import Script from 'next/script';
 import { ChangeDirClient } from '@gitroom/frontend/components/new-layout/change.dir.client';
 
 export const metadata = {
+  applicationName: 'DaislyPost',
+  robots: { index: false, follow: false },
   title: {
     default: 'DaislyPost | Social Media Scheduling',
     template: '%s | DaislyPost',
@@ -36,18 +38,20 @@ export const metadata = {
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const cookieStore = await cookies();
+  const origin = process.env.FRONTEND_URL || process.env.MAIN_URL;
+  const domain = origin ? new URL(origin).hostname : 'localhost';
   const language = cookieStore.get(cookieName)?.value || fallbackLng;
   const Plausible = !!process.env.STRIPE_PUBLISHABLE_KEY
     ? PlausibleProvider
     : Fragment;
   return (
-    <html>
+    <html lang={language}>
       <head>
         <link rel="icon" href="/favicon.ico?v=daisly" sizes="any" />
         {!!process.env.DATAFAST_WEBSITE_ID && (
           <Script
             data-website-id={process.env.DATAFAST_WEBSITE_ID}
-            data-domain="postiz.com"
+            data-domain={domain}
             src="https://datafa.st/js/script.js"
             strategy="afterInteractive"
           />
@@ -55,7 +59,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </head>
       <ChangeDirClient />
       <body
-        className={clsx(jakartaSans.className, 'dark text-primary !bg-primary')}
+        className={clsx(
+          jakartaSans.className,
+          cookieStore.get('mode')?.value === 'dark' ? 'dark' : 'light',
+          'text-primary !bg-primary'
+        )}
       >
         <VariableContextComponent
           storageProvider={
@@ -106,9 +114,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <FacebookComponent />
           <XPixelComponent />
           <GoogleTagManagerComponent gtmId={process.env.NEXT_PUBLIC_GTM_ID} />
-          <Plausible
-            domain={!!process.env.IS_GENERAL ? 'postiz.com' : 'gitroom.com'}
-          >
+          <Plausible domain={domain}>
             <LayoutContext>
               <UtmSaver />
               {children}

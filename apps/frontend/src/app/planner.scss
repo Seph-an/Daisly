@@ -1,0 +1,156 @@
+// Keep the workspace, including menus rendered in portals, on the auth palette.
+:root .light {
+  --new-bgColor: #fffef2;
+  --new-bgLineColor: #e7e3f2;
+  --new-btn-primary: #6545f5;
+  --new-btn-text: #2f2f2f;
+  --new-textColor: 47 47 47;
+  --new-btn-simple: #f2efff;
+  --new-table-header: #f6f4ff;
+  --new-table-border: #e6e2f0;
+  --new-table-text: #69647b;
+  --new-table-text-focused: #6545f5;
+  --new-textItemFocused: #5032ce;
+  --new-textItemBlur: #69647b;
+  --new-boxFocused: #eeeaff;
+  --new-box-hover: #f8f6ff;
+  --color-primary: #fffef2;
+  --color-forth: #6545f5;
+  --color-seventh: #6545f5;
+}
+
+.planner {
+  --accent: #6545f5;
+  --mint: #00d9ab;
+  --wash: #eeeaff;
+  --glow: #d2fff1;
+  --muted-cell: #faf9fc;
+  --new-table-text-focused: var(--accent);
+  --new-btn-primary: #6545f5;
+  background: var(--new-bgColor);
+  font-variant-numeric: tabular-nums;
+
+  .dark & {
+    --accent: #b8a9ff;
+    --wash: #30284a;
+    --glow: #183c39;
+    --muted-cell: #201f24;
+    --new-boxFocused: var(--wash);
+    --new-textItemFocused: var(--accent);
+    --new-table-header: #272334;
+    --new-table-border: #393545;
+  }
+
+  .blurMe {
+    border: 1px solid var(--new-table-border);
+    border-radius: 20px;
+    box-shadow: 0 6px 24px #3725670a;
+  }
+
+  .workspace-header {
+    background: radial-gradient(ellipse 42% 200% at 75% 0%, var(--glow), transparent),
+      linear-gradient(105deg, var(--wash), var(--new-bgColorInner) 72%);
+    h1 { font-weight: 750; letter-spacing: -0.035em; }
+  }
+
+  .planner-brand {
+    color: var(--accent);
+    letter-spacing: -0.055em;
+    font-weight: 800;
+    padding-inline-end: 20px;
+    margin-inline-end: 20px;
+    border-inline-end: 1px solid #8876cb55;
+  }
+
+  .planner-channels {
+    background: linear-gradient(var(--new-bgColorInner) 60%, var(--new-table-header));
+    h2 { font-weight: 750; letter-spacing: -0.035em; }
+    small { color: var(--new-table-text); font-size: 11px; }
+  }
+
+  .planner-toolbar {
+    button:focus-visible { box-shadow: inset 0 0 0 3px var(--mint) !important; }
+    padding-bottom: 4px;
+    .planner-switch {
+      background: var(--new-table-header);
+      border-radius: 13px;
+      > button {
+        border-radius: 9px;
+        font-weight: 600;
+        &:hover { color: var(--accent); }
+        &.bg-boxFocused {
+          color: white;
+          background: var(--new-btn-primary);
+          box-shadow: 0 2px 6px #4932bb30;
+        }
+      }
+    }
+  }
+
+  .planner-grid {
+    border: 1px solid var(--new-table-border);
+    border-radius: 15px;
+    isolation: isolate;
+    gap: 1px;
+    background: var(--new-table-border);
+    > div {
+      background-color: var(--new-bgColorInner);
+      min-width: 0;
+    }
+    > .sticky {
+      background: var(--new-table-header);
+      border-radius: 0;
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--new-table-text);
+      > div { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      &[aria-current='date'] {
+        background: var(--wash);
+        box-shadow: inset 0 -3px var(--mint);
+      }
+    }
+  }
+
+  .planner-cell {
+    border-radius: 0;
+    border: 0;
+    background: var(--new-bgColorInner);
+    &.repeated-strip { background: var(--muted-cell); }
+    &:not(.repeated-strip):hover {
+      background: var(--new-table-header);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    &:has(.planner-date > .bg-btnPrimary) {
+      background: var(--new-table-header);
+      box-shadow: inset 0 3px var(--mint);
+    }
+  }
+
+  .planner-date {
+    padding: 7px 6px 0;
+    font-weight: 600;
+    > div { border-radius: 100px; }
+  }
+  [data-month]:not([data-month='current-month']) .planner-date {
+    color: var(--new-table-text);
+    font-weight: 400;
+  }
+  .planner-post {
+    border-radius: 10px;
+    box-shadow: var(--tw-ring-shadow, 0 0 #0000), 0 3px 9px #39267916;
+  }
+  .planner-divider, .planner-empty {
+    padding: 8px 14px;
+    border-radius: 12px;
+    color: var(--new-textItemFocused);
+    background: var(--new-table-header);
+    font-weight: 600;
+  }
+  .planner-empty { border-bottom: 3px solid var(--mint); }
+
+  @media (max-width: 1025px) {
+    .planner-date { padding: 5px 0 0; }
+    .planner-month > .sticky > div { font-size: clamp(10px, 2.8vw, 13px); }
+    .blurMe { border-radius: 14px; }
+  }
+}
