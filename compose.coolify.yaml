@@ -1,0 +1,112 @@
+x-postgres-image: &postgres-image postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+
+services:
+  daisly:
+    mem_limit: 3g
+    cpus: "2"
+    image: ghcr.io/seph-an/daisly@sha256:471ef31666f80ab77dee58adf754ea64be8a675606e9919cf214f51ede312c8c
+    restart: unless-stopped
+    expose: ["5000"]
+    environment:
+      MAIN_URL: ${DAISLY_URL:?Set the HTTPS origin}
+      FRONTEND_URL: ${DAISLY_URL}
+      NEXT_PUBLIC_BACKEND_URL: ${DAISLY_URL}/api
+      BACKEND_INTERNAL_URL: http://localhost:3000
+      DATABASE_URL: postgresql://daisly:${SERVICE_PASSWORD_64_DATABASE}@database:5432/daisly
+      REDIS_URL: redis://cache:6379
+      TEMPORAL_ADDRESS: temporal:7233
+      JWT_SECRET: ${SERVICE_PASSWORD_64_SESSION:?Set the session secret}
+      STORAGE_PROVIDER: local
+      UPLOAD_DIRECTORY: /uploads
+      NEXT_PUBLIC_UPLOAD_DIRECTORY: /uploads
+      IS_GENERAL: 'true'
+      DISABLE_REGISTRATION: 'true'
+    volumes:
+      - uploads:/uploads
+      - config:/config
+    depends_on:
+      database:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "Promise.all(['/api/', '/auth/login'].map(async path => { const r = await fetch('http://127.0.0.1:5000' + path); if (!r.ok) process.exit(1) })).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 120s
+
+  database:
+    mem_limit: 768m
+    cpus: "0.5"
+    image: *postgres-image
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: daisly
+      POSTGRES_USER: daisly
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_DATABASE:?Set a URL-safe database password}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "daisly", "-d", "daisly"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  cache:
+    mem_limit: 256m
+    cpus: "0.25"
+    image: redis:7.2@sha256:6a8e28edea75d4d5e9c98447447cc6c69f5ddb451f79177b10d76e877a6bdee5
+    restart: unless-stopped
+    volumes:
+      - cache:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  temporal-database:
+    mem_limit: 512m
+    cpus: "0.5"
+    image: *postgres-image
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_TEMPORAL:?Set a Temporal database password}
+    volumes:
+      - temporal-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "temporal"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  temporal:
+    mem_limit: 1g
+    cpus: "0.75"
+    image: temporalio/auto-setup:1.28.1@sha256:607d68caa111338d754771efb876c92dfcdae06d056e4530bb31cd0f37406e6a
+    restart: unless-stopped
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: ${SERVICE_PASSWORD_64_TEMPORAL}
+      POSTGRES_SEEDS: temporal-database
+      ENABLE_ES: "false"
+    depends_on:
+      temporal-database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "namespace", "describe", "--namespace", "default", "--address", "temporal:7233"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+volumes:
+  uploads:
+  config:
+  database:
+  cache:
+  temporal-db:
