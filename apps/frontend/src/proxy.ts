@@ -96,6 +96,17 @@ export async function proxy(request: NextRequest) {
 
   const org = nextUrl.searchParams.get('org');
   const url = new URL(nextUrl).search;
+  // Marketing pages are public. Keep signed-in dashboard redirects and
+  // invitation / provider callbacks on their existing paths.
+  if (
+    !org &&
+    (nextUrl.pathname === '/pricing' ||
+      (nextUrl.pathname === '/' && !authCookie &&
+        !nextUrl.searchParams.has('provider') && !request.cookies.has('org')))
+  ) {
+    return topResponse;
+  }
+
   if (!nextUrl.pathname.startsWith('/auth') && !authCookie) {
     const providers = ['google', 'settings'];
     const findIndex = providers.find((p) => nextUrl.href.indexOf(p) > -1);

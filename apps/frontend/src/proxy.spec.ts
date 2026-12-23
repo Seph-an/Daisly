@@ -43,6 +43,11 @@ describe('proxy redirects', () => {
   });
 
   describe('unauthenticated', () => {
+    it('keeps organization invites and private pages in the auth flow', async () => {
+      expect(location(await proxy(request('/?org=invite')))).toContain('/auth?org=invite');
+      expect(location(await proxy(request('/pricing/private')))).toContain('/auth');
+    });
+
     it('sends a protected route to the auth screen, preserving the query', async () => {
       const response = await proxy(request('/launches?foo=1'));
 
@@ -83,7 +88,7 @@ describe('proxy redirects', () => {
   });
 
   describe('public paths', () => {
-    it.each(['/uploads/a.png', '/p/post-1', '/provider/x', '/icons/y.svg'])(
+    it.each(['/', '/?utm_source=newsletter', '/pricing', '/uploads/a.png', '/p/post-1', '/provider/x', '/icons/y.svg'])(
       'lets %s through without authentication',
       async (path) => {
         expect((await proxy(request(path))).headers.get('location')).toBeNull();
