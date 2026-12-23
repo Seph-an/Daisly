@@ -1,3 +1,6 @@
+import { FeatureMenu } from './feature-menu';
+import { guides } from './catalog';
+import { featureSlugs } from '../../feature-routes';
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { jakartaSans } from '../../fonts/plus-jakarta-sans/plus.jakarta.sans.font';
@@ -23,8 +26,11 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
           <nav className={s.nav} aria-label="Main">
             <Brand />
             <div className={s.links}>
-              <a href="/#features">Features</a>
-              <a href="/#workflow">How it works</a>
+              <FeatureMenu links={featureSlugs.map(slug => {
+                const { name, icon, preview } = guides[slug];
+                return { slug, name, icon, preview };
+              })} />
+              <a href="/how-it-works">How it works</a>
               <a href="/pricing">Pricing</a>
               <a href="/#faq">FAQ</a>
             </div>

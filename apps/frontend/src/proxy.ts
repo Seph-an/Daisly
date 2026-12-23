@@ -1,3 +1,4 @@
+import { publicFeaturePaths } from './feature-routes';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
@@ -101,6 +102,8 @@ export async function proxy(request: NextRequest) {
   if (
     !org &&
     (nextUrl.pathname === '/pricing' ||
+      nextUrl.pathname === '/how-it-works' ||
+      publicFeaturePaths.has(nextUrl.pathname) ||
       (nextUrl.pathname === '/' && !authCookie &&
         !nextUrl.searchParams.has('provider') && !request.cookies.has('org')))
   ) {

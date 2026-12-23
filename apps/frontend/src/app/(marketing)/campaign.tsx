@@ -31,7 +31,7 @@ export function Campaign() {
             </button>
           ))}
         </div>
-        <article className={s.post} aria-live="polite" aria-atomic="true">
+        <article key={selected} className={s.post} aria-live="polite" aria-atomic="true">
           <div className={s.landscape}>
             <Image src="/coast.svg" alt="" fill unoptimized />
             <span>Scheduled</span>

@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import s from './site.module.css';
 
-export function marketingMetadata(path: '/' | '/pricing'): Metadata {
-  const title = path === '/'
+export function marketingMetadata(path: string, name?: string, summary?: string): Metadata {
+  const title = name ? name + ' | DaislyPost' : path === '/'
     ? 'DaislyPost | Social Media Calendar & Post Scheduler'
     : 'Plans & Pricing | DaislyPost Social Media Scheduler';
-  const description = path === '/'
+  const description = summary ?? (path === '/'
     ? 'Plan a week of social content, tailor posts for each network and schedule them from one calendar. Explore DaislyPost with an interactive campaign example.'
-    : 'Compare DaislyPost plans by social channels, team access, automation limits and monthly or annual pricing. Find the right fit for your publishing schedule.';
+    : 'Compare DaislyPost plans by social channels, team access, automation limits and monthly or annual pricing. Find the right fit for your publishing schedule.');
   const base = process.env.FRONTEND_URL || process.env.MAIN_URL;
   const share = {
     title, description,
