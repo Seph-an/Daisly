@@ -27,13 +27,12 @@ export default function Home() {
         <div>
           <p className={s.label}>Social media scheduling</p>
           <h1>
-            Plan your week.
+            Fewer tabs.
             <br />
-            <em>Post your way.</em>
+            <em>More time.</em>
           </h1>
           <p className={s.intro}>
-            Turn one idea into posts for every channel. Write, schedule and track them in one
-            shared calendar.
+            Schedule a week of social posts from one calendar without jumping between apps.
           </p>
           <div className={s.ctas}>
             <a className={s.button} href="/auth">
