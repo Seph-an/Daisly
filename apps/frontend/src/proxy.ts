@@ -105,7 +105,7 @@ export async function proxy(request: NextRequest) {
       nextUrl.pathname === '/how-it-works' ||
       publicFeaturePaths.has(nextUrl.pathname) ||
       (nextUrl.pathname === '/' && !authCookie &&
-        !nextUrl.searchParams.has('provider') && !request.cookies.has('org')))
+        !nextUrl.searchParams.has('provider')))
   ) {
     return topResponse;
   }
@@ -133,7 +133,9 @@ export async function proxy(request: NextRequest) {
   }
   if (nextUrl.pathname.startsWith('/auth') && !authCookie) {
     if (org) {
-      const redirect = NextResponse.redirect(new URL(`/`, nextUrl.href));
+      // Save the invitation and go straight to registration. The homepage
+      // must remain reachable even while this cookie is pending.
+      const redirect = NextResponse.redirect(new URL('/auth', nextUrl.href));
       redirect.cookies.set('org', org, {
         ...(!process.env.NOT_SECURED
           ? {

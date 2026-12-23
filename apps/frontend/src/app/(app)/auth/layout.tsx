@@ -34,9 +34,9 @@ export default async function AuthLayout({
       <AttributionComponent />
       <main className={styles.page}>
         <section className={styles.content}>
-          <div className={styles.brand}>
+          <a className={styles.brand} href="/" aria-label="DaislyPost home">
             <LogoTextComponent />
-          </div>
+          </a>
           <div className={styles.formArea}>{children}</div>
         </section>
         <aside className={styles.poster}>

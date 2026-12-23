@@ -21,7 +21,15 @@
 .brand {
   align-self: flex-start;
   display: flex;
+  align-items: center;
+  min-height: 44px;
   margin-bottom: 36px;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.brand:focus-visible {
+  outline: 3px solid var(--violet) !important;
+  outline-offset: 4px;
 }
 .brand span span {
   color: var(--violet);

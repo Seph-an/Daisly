@@ -83,8 +83,13 @@ describe('proxy redirects', () => {
     it('stores a pending org invite before login', async () => {
       const response = await proxy(request('/auth?org=org-1'));
 
-      expect(location(response)).toContain('/');
+      expect(location(response)).toBe('http://localhost:4200/auth');
       expect(response.cookies.get('org')?.value).toBe('org-1');
+    });
+
+    it('allows the auth brand link to reach home with a pending invite', async () => {
+      const response = await proxy(request('/', { cookies: { org: 'org-1' } }));
+      expect(location(response)).toBe('');
     });
   });
 
