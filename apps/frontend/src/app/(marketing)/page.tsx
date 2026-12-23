@@ -27,12 +27,12 @@ export default function Home() {
         <div>
           <p className={s.label}>Social media scheduling</p>
           <h1>
-            Fewer tabs.
+            Struggling to keep up with
             <br />
-            <em>More time.</em>
+            <em>social media?</em>
           </h1>
           <p className={s.intro}>
-            Schedule a week of social posts from one calendar without jumping between apps.
+            Schedule a week’s worth of posts in one sitting. DaislyPost publishes them while you run your business.
           </p>
           <div className={s.ctas}>
             <a className={s.button} href="/auth">
