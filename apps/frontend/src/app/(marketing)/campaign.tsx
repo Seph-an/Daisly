@@ -6,9 +6,9 @@ import s from './site.module.css';
 
 const posts = [
   ['Mon', '14', 'instagram', 'Instagram', '9:00 AM', 'The coast is calling', 'Three quiet beaches for your next long weekend. Save this guide for Friday.'],
-  ['Tue', '15', 'linkedin', 'LinkedIn', '11:30 AM', 'Behind the itinerary', 'Meet the local guides who helped us map a slower route along the coast.'],
+  ['Tue', '15', 'x', 'X', '11:30 AM', 'Behind the itinerary', 'Meet the local guides who helped us map a slower route along the coast.'],
   ['Wed', '16', 'tiktok', 'TikTok', '5:15 PM', 'Pack for two nights', 'One bag, two days, three swims. Here’s what made the cut.'],
-  ['Thu', '17', 'pinterest', 'Pinterest', '1:00 PM', 'A weekend by the sea', 'Pin our two-day itinerary with a sunrise walk, a market stop and a sunset swim.'],
+  ['Thu', '17', 'youtube', 'YouTube', '1:00 PM', 'A weekend by the sea', 'Watch our two-day trip unfold with a sunrise walk, a market stop and a sunset swim.'],
   ['Fri', '18', 'facebook', 'Facebook', '8:30 AM', 'Pick your first stop', 'A swim before breakfast or coffee at the harbour? Tell us how you start your holiday.'],
 ];
 
