@@ -129,6 +129,16 @@
 .byline span { margin-left: auto; color: var(--body); }
 .post p { margin-top: 4px; min-height: 4.65em; line-height: 1.55; }
 .document .hint { margin-top: 18px; text-align: center; font-size: .8rem; color: #51457a; font-weight: 600; }
+.rotation {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 6px 10px;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
 .networks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; padding: 28px 4%; border-block: 1px solid var(--line); }
 .networks span { gap: 9px; font-size: .92rem; font-weight: 700; }
 .networks img { border-radius: 6px; }
