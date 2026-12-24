@@ -32,7 +32,7 @@ export default function Home() {
             <em>social media?</em>
           </h1>
           <p className={s.intro}>
-            Schedule a week’s worth of posts in one sitting. DaislyPost publishes them while you run your business.
+            Schedule weeks’ worth of posts in one sitting. DaislyPost publishes them while you run your business.
           </p>
           <div className={s.ctas}>
             <a className={s.button} href="/auth">
