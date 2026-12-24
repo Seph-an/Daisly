@@ -4,7 +4,7 @@ services:
   daisly:
     mem_limit: 3g
     cpus: "2"
-    image: ghcr.io/seph-an/daisly@sha256:cee55c388f01801c64ba363b1ff19606276f8d2e013a1f269ad94212e12123f1
+    image: ghcr.io/seph-an/daisly@sha256:d975b7f1a966c71697dd47ecbf1adf4943b65a91107f9260246d3f9c7ee57d9c
     restart: unless-stopped
     expose: ["5000"]
     environment:
@@ -20,7 +20,7 @@ services:
       UPLOAD_DIRECTORY: /uploads
       NEXT_PUBLIC_UPLOAD_DIRECTORY: /uploads
       IS_GENERAL: 'true'
-      DISABLE_REGISTRATION: 'true'
+      DISABLE_REGISTRATION: 'false'
     volumes:
       - uploads:/uploads
       - config:/config
