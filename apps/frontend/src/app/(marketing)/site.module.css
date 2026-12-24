@@ -423,14 +423,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .previewPanel {
-    transition: opacity 340ms ease-out 150ms, transform 340ms ease-out 150ms;
-  }
-  .previewPanel[aria-hidden=true] {
-    transform: translateY(5px);
-    transition: opacity 180ms ease-in, transform 180ms ease-in;
+    transition: opacity 600ms ease-in-out;
   }
   .days button {
-    transition: background-color 280ms ease, color 280ms ease, transform .2s ease-out;
+    transition: background-color 600ms ease-in-out, color 600ms ease-in-out, transform .2s ease-out;
   }
 
   .dropdown, .stage > *, .post, .result, .result p, .chat p, .crop, .timeline [aria-current], .questions details[open] p {
