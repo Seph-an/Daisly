@@ -125,19 +125,37 @@
 .post { border: 1px solid var(--line); padding: 10px; border-radius: 16px; font-size: .88rem; }
 .landscape { position: relative; aspect-ratio: 640/248; border-radius: 10px; overflow: hidden; background: #d2fff1; }
 .landscape span { position: absolute; top: 9px; right: 9px; background: #e5fff4; color: #0a664e; font-size: .7rem; font-weight: 700; padding: 3px 9px; border-radius: 30px; }
+.preview { display: grid; }
+.previewPanel { grid-area: 1 / 1; min-width: 0; }
+.previewPanel[aria-hidden=true] { opacity: 0; pointer-events: none; }
 .byline { gap: 7px; font-weight: 700; font-size: .78rem; margin-block: 12px 6px; }
 .byline span { margin-left: auto; color: var(--body); }
 .post p { margin-top: 4px; min-height: 4.65em; line-height: 1.55; }
 .document .hint { margin-top: 18px; text-align: center; font-size: .8rem; color: #51457a; font-weight: 600; }
 .rotation {
-  background: transparent;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: #ffffffa6;
   border: 0;
+  border-radius: 50%;
   color: inherit;
-  font: inherit;
   cursor: pointer;
-  padding: 6px 10px;
-  text-decoration: underline;
-  text-underline-offset: .2em;
+}
+.rotation:hover { background: white; }
+.rotation::before {
+  content: '';
+  border-block: 6px solid transparent;
+  border-left: 9px solid currentColor;
+  margin-left: 2px;
+}
+.rotation[data-playing=true]::before {
+  width: 9px;
+  height: 12px;
+  border: 0;
+  border-inline: 3px solid currentColor;
+  margin-left: 0;
 }
 .networks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; padding: 28px 4%; border-block: 1px solid var(--line); }
 .networks span { gap: 9px; font-size: .92rem; font-weight: 700; }
@@ -404,6 +422,17 @@
   to { transform: scaleX(1); }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .previewPanel {
+    transition: opacity 340ms ease-out 150ms, transform 340ms ease-out 150ms;
+  }
+  .previewPanel[aria-hidden=true] {
+    transform: translateY(5px);
+    transition: opacity 180ms ease-in, transform 180ms ease-in;
+  }
+  .days button {
+    transition: background-color 280ms ease, color 280ms ease, transform .2s ease-out;
+  }
+
   .dropdown, .stage > *, .post, .result, .result p, .chat p, .crop, .timeline [aria-current], .questions details[open] p {
     animation: enter .32s ease-out both;
   }
@@ -411,7 +440,7 @@
   .stage > :nth-child(3) { animation-delay: .36s; }
   .stage > :nth-child(4) { animation-delay: .54s; }
   .stat div { animation: grow .6s ease-out both; }
-  .features article, .days button, .button, .networks img { transition: transform .2s ease-out; }
+  .features article, .button, .networks img { transition: transform .2s ease-out; }
   .features article:hover, .days button:hover, .button:hover { transform: translateY(-3px); }
   .networks span:hover img { transform: rotate(-8deg) scale(1.16); }
   @supports (animation-timeline: view()) {

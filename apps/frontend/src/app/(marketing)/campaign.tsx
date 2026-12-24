@@ -16,7 +16,7 @@ const ROTATION_INTERVAL_MS = 6500;
 
 export function Campaign() {
   const [selected, select] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(true);
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -29,13 +29,12 @@ export function Campaign() {
   useEffect(() => {
     if (!isPlaying) return;
 
-    const timer = window.setInterval(() => {
+    const timer = window.setTimeout(() => {
       select((day) => (day + 1) % posts.length);
     }, ROTATION_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [isPlaying]);
+    return () => window.clearTimeout(timer);
+  }, [isPlaying, selected]);
 
-  const [, , icon, channel, time, title, caption] = posts[selected];
   return (
     <div className={s.scene} id="demo">
       <div className={s.calendar}>
@@ -45,10 +44,7 @@ export function Campaign() {
         </div>
         <div role="group" aria-label="Choose a sample post" className={s.days}>
           {posts.map(([day, date, logo, name], i) => (
-            <button type="button" key={day} onClick={() => {
-              setIsPlaying(false);
-              select(i);
-            }}
+            <button type="button" key={day} onClick={() => select(i)}
               aria-label={day + ' ' + date + ', ' + name} aria-pressed={selected === i}>
               {day}<b>{date}</b>
               <Image src={'/icons/platforms/' + logo + '.png'} width={21} height={21} alt="" unoptimized />
@@ -60,18 +56,28 @@ export function Campaign() {
             <Image src="/coast.svg" alt="" fill unoptimized />
             <span>Scheduled</span>
           </div>
-          <div className={s.byline}>
-            <Image src={'/icons/platforms/' + icon + '.png'} width={20} height={20} alt="" unoptimized />
-            {channel}<span>{time}</span>
+          <div className={s.preview}>
+            {posts.map(([day, , icon, channel, time, title, caption], i) => (
+              <div key={day} className={s.previewPanel} aria-hidden={selected !== i}>
+                <div className={s.byline}>
+                  <Image src={'/icons/platforms/' + icon + '.png'} width={20} height={20} alt="" unoptimized />
+                  {channel}<span>{time}</span>
+                </div>
+                <strong>{title}</strong>
+                <p>{caption}</p>
+              </div>
+            ))}
           </div>
-          <strong>{title}</strong>
-          <p>{caption}</p>
         </article>
       </div>
       <div className={s.hint}>
-        <button type="button" className={s.rotation} onClick={() => setIsPlaying(!isPlaying)}>
-          {isPlaying ? 'Pause rotation' : 'Play rotation'}
-        </button>
+        <button
+          type="button"
+          className={s.rotation}
+          data-playing={isPlaying}
+          aria-label={isPlaying ? 'Pause rotation' : 'Play rotation'}
+          onClick={() => setIsPlaying((playing) => !playing)}
+        />
       </div>
     </div>
   );
