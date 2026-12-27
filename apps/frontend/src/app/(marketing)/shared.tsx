@@ -1,3 +1,4 @@
+import { daislyBillingEnabled, DAISLY_TRIAL_DAYS } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import type { Metadata } from 'next';
 import s from './site.module.css';
 
@@ -30,7 +31,7 @@ export function marketingMetadata(path: string, name?: string, summary?: string)
 export function TrialNote() {
   return process.env.DISABLE_REGISTRATION === 'true' ? (
     <p className={s.note}>New trial registrations are currently closed. Existing members can <a href="/auth/login">sign in</a>.</p>
-  ) : null;
+  ) : daislyBillingEnabled() ? <p className={s.note}>{DAISLY_TRIAL_DAYS}-day free trial · No payment details required.</p> : null;
 }
 
 export function Questions({ items }: { items: [string, string][] }) {

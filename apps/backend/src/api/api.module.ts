@@ -1,3 +1,5 @@
+import { DaislyBillingController, DaislyPaymentController, DaislyPricingController } from './routes/daisly-billing.controller';
+import { DaislyBillingService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-billing.service';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { AuthController } from '@gitroom/backend/api/routes/auth.controller';
 import { AuthService } from '@gitroom/backend/services/auth/auth.service';
@@ -67,6 +69,7 @@ const authenticatedController = [
   MediaController,
   ClippingController,
   BillingController,
+  DaislyBillingController,
   NotificationsController,
   CopilotController,
   WebhookController,
@@ -93,6 +96,8 @@ const authenticatedController = [
     : [
         RootController,
         PaymentController,
+        DaislyPaymentController,
+        DaislyPricingController,
         StripeController,
         AuthController,
         PublicController,
@@ -108,6 +113,7 @@ const authenticatedController = [
     AuthService,
     StripeService,
     PaymentService,
+    DaislyBillingService,
     PaymentProviderManager,
     RevenueCatProvider,
     OpenaiService,

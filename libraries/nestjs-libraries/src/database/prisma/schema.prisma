@@ -40,6 +40,8 @@ model Organization {
   sets                Sets[]
   signatures          Signatures[]
   subscription        Subscription?
+  daislyPayments      DaislyPayment[]
+  billingRegion       String?
   tags                Tags[]
   thirdParty          ThirdParty[]
   usedCodes           UsedCodes[]
@@ -89,6 +91,7 @@ model User {
   name                  String?
   lastName              String?
   isSuperAdmin          Boolean              @default(false)
+  billingViewer         Boolean              @default(false)
   bio                   String?
   audience              Int                  @default(0)
   pictureId             String?
@@ -344,6 +347,8 @@ model Subscription {
   provider         String           @default("stripe")
   identifier       String?
   cancelAt         DateTime?
+  paidThrough      DateTime?
+  paymentMode      String?
   period           Period
   totalChannels    Int
   isLifetime       Boolean          @default(false)
@@ -1935,4 +1940,48 @@ model Announcement {
   description String
   color       AnnouncementColor @default(INFO)
   createdAt   DateTime          @default(now())
+}
+
+model DaislyPayment {
+  reference      String       @id
+  organizationId String
+  email          String
+  amount         Int
+  currency       String
+  mode           String       @default("test")
+  status         String       @default("pending")
+  refundedAt     DateTime?
+  refundAmount   Int?
+  createdAt      DateTime     @default(now())
+  paidAt         DateTime?
+  paidThrough    DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, createdAt])
+}
+
+model BillingAccessAudit {
+  id         String   @id @default(uuid())
+  actorId    String
+  targetId   String
+  granted    Boolean
+  createdAt  DateTime @default(now())
+}
+
+model DaislyPricing {
+  id        String   @id
+  kesAmount Int
+  usdAmount Int
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
+
+model DaislyPriceAudit {
+  id        String   @id @default(uuid())
+  actorId   String
+  oldKes    Int
+  newKes    Int
+  oldUsd    Int
+  newUsd    Int
+  createdAt DateTime @default(now())
 }

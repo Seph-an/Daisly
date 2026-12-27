@@ -1,3 +1,4 @@
+import { billingEnforced, effectiveDaislySubscription } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
@@ -301,22 +302,12 @@ export class OrganizationRepository {
     });
   }
 
-  getOrgByIdWithSubscription(id: string) {
-    return this._organization.model.organization.findUnique({
-      where: {
-        id,
-      },
-      include: {
-        subscription: {
-          select: {
-            subscriptionTier: true,
-            totalChannels: true,
-            isLifetime: true,
-            createdAt: true,
-          },
-        },
-      },
+  async getOrgByIdWithSubscription(id: string) {
+    const org = await this._organization.model.organization.findUnique({
+      where: { id },
+      include: { subscription: true },
     });
+    return org ? { ...org, subscription: effectiveDaislySubscription(org, org.subscription) } : null;
   }
 
   async getAccountOverview(orgId: string) {
@@ -458,7 +449,7 @@ export class OrganizationRepository {
       });
 
     if (
-      process.env.STRIPE_PUBLISHABLE_KEY &&
+      billingEnforced(orgId) &&
       checkForSubscription?.subscription?.subscriptionTier ===
         SubscriptionTier.STANDARD
     ) {

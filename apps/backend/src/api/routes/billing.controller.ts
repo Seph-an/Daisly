@@ -1,3 +1,4 @@
+import { daislyBillingEnabled } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import {
   Body,
   Controller,
@@ -43,6 +44,7 @@ export class BillingController {
   // Billing routes are the web platform; the org's own provider (or the web
   // default when it has none) handles the action.
   private provider(org: Organization) {
+    if (daislyBillingEnabled(org.id)) throw new HttpException('Use Daisly billing to manage this workspace.', 400);
     return this._paymentService.getProviderForOrganization(org.id, 'web');
   }
 
@@ -166,6 +168,7 @@ export class BillingController {
     if (await this.assertNoOtherSubscribedAccount(user)) {
       return { blocked: true };
     }
+    if (daislyBillingEnabled(org.id)) throw new HttpException('Use Daisly billing to manage this workspace.', 400);
     await this._paymentService.assertCanUseProvider(org.id, body.provider);
 
     try {
@@ -398,6 +401,7 @@ export class BillingController {
       throw new Error('Unauthorized');
     }
 
+    if (daislyBillingEnabled(org.id)) throw new HttpException('Use Daisly billing to manage this workspace.', 400);
     await this._subscriptionService.addSubscription(
       org.id,
       user.id,

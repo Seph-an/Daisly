@@ -491,6 +491,8 @@ export class SubscriptionService {
   private async creditsLimit(organization: Organization, checkType: string) {
     // @ts-ignore
     const type = organization?.subscription?.subscriptionTier || 'FREE';
+    // @ts-ignore
+    if (organization?.subscription?.provider === 'daisly-trial') return null;
 
     if (type === 'FREE') {
       return null;

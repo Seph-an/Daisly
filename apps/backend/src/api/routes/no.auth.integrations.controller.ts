@@ -1,3 +1,4 @@
+import { billingEnforced, daislyBillingEnabled } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import {
   Body,
   Controller,
@@ -98,6 +99,11 @@ export class NoAuthIntegrationsController {
       await ioRedis.del(`refresh:${body.state}`);
     }
 
+    if (daislyBillingEnabled(org.id)) {
+      if (!org || org.deletedAt) throw new HttpException('Workspace unavailable', 404);
+      const ability = await this._permissionsService.check(org.id, org.createdAt, 'USER', [[AuthorizationActions.Create, Sections.CHANNEL]], refresh || undefined);
+      if (!ability.can(AuthorizationActions.Create, Sections.CHANNEL)) throw new HttpException('Your workspace has reached its channel limit or needs a subscription.', 402);
+    }
     const onboarding = await ioRedis.get(`onboarding:${body.state}`);
     if (onboarding) {
       await ioRedis.del(`onboarding:${body.state}`);
@@ -217,7 +223,7 @@ export class NoAuthIntegrationsController {
     }
 
     if (
-      process.env.STRIPE_PUBLISHABLE_KEY &&
+      billingEnforced(org.id) &&
       org.isTrailing &&
       (await this._integrationService.checkPreviousConnections(
         org.id,

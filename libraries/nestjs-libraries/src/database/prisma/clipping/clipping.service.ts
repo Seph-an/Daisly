@@ -1,3 +1,4 @@
+import { billingEnforced } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import { HttpException, Injectable } from '@nestjs/common';
 import { Organization } from '@prisma/client';
 import { ApplicationFailure, TypedSearchAttributes } from '@temporalio/common';
@@ -156,7 +157,7 @@ export class ClippingService {
   // Minutes the organization can still spend. An install without billing has no
   // plans to meter against, the same way image generation treats it
   private async balance(organizationId: string) {
-    if (!process.env.STRIPE_PUBLISHABLE_KEY) {
+    if (!billingEnforced(organizationId)) {
       return MAX_SOURCE_MINUTES;
     }
 

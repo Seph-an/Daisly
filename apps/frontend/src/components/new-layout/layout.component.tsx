@@ -1,5 +1,7 @@
 'use client';
 
+import { DaislyBillingBanner } from '@gitroom/frontend/components/billing/daisly-billing';
+
 import React, { ReactNode, useCallback, useEffect, useState } from 'react';
 import { Logo } from '@gitroom/frontend/components/new-layout/logo';
 import { jakartaSans } from '@gitroom/frontend/fonts/plus-jakarta-sans/plus.jakarta.sans.font';
@@ -106,7 +108,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
               )}
             >
               <div>{user?.admin ? <Impersonate /> : <div />}</div>
-              {user.tier === 'FREE' && isGeneral && billingEnabled ? (
+              {user.tier === 'FREE' && isGeneral && billingEnabled && !user.daislyBilling ? (
                 <FirstBillingComponent />
               ) : (
                 <>
@@ -189,6 +191,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                           <NotificationComponent />
                         </div>
                       </div>
+                      <DaislyBillingBanner />
                       <div className="flex flex-1 min-w-0 gap-[1px] mobile:flex-col">
                         {children}
                       </div>

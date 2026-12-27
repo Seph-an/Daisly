@@ -1,3 +1,5 @@
+import { daislyBillingEnabled } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
+import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { Injectable, NestMiddleware } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
@@ -49,7 +51,8 @@ const refuseStaleSelection = (res: Response, cookie: string) => {
 export class AuthMiddleware implements NestMiddleware {
   constructor(
     private _organizationService: OrganizationService,
-    private _userService: UsersService
+    private _userService: UsersService,
+    private _subscriptionService: SubscriptionService
   ) {}
   async use(req: Request, res: Response, next: NextFunction) {
     const auth = req.headers.auth || req.cookies.auth;
@@ -84,6 +87,9 @@ export class AuthMiddleware implements NestMiddleware {
         );
 
         if (loadImpersonate) {
+          if (daislyBillingEnabled(loadImpersonate.organization.id)) {
+            Object.assign(loadImpersonate.organization, { subscription: await this._subscriptionService.getSubscription(loadImpersonate.organization.id) });
+          }
           user = loadImpersonate.user;
           user.isSuperAdmin = true;
           delete user.password;
@@ -142,6 +148,11 @@ export class AuthMiddleware implements NestMiddleware {
 
       if (!setOrg) {
         throw new HttpForbiddenException();
+      }
+
+      if (daislyBillingEnabled(setOrg.id)) {
+        const subscription = await this._subscriptionService.getSubscription(setOrg.id);
+        Object.assign(setOrg, { subscription });
       }
 
       if (!setOrg.apiKey) {

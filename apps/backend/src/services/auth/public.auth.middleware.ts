@@ -1,3 +1,5 @@
+import { daislyBillingEnabled } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
+import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { HttpStatus, Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
 import { Organization } from '@prisma/client';
@@ -13,7 +15,8 @@ export class PublicAuthMiddleware implements NestMiddleware {
 
   constructor(
     private _organizationService: OrganizationService,
-    private _oauthService: OAuthService
+    private _oauthService: OAuthService,
+    private _subscriptionService: SubscriptionService
   ) {}
 
   private setOrg(req: Request, org: Organization) {
@@ -59,7 +62,11 @@ export class PublicAuthMiddleware implements NestMiddleware {
         }
       }
 
-      if (!!process.env.STRIPE_SECRET_KEY && !org.subscription) {
+      if (daislyBillingEnabled(org.id)) {
+        const subscription = await this._subscriptionService.getSubscription(org.id);
+        org.subscription = subscription?.provider === 'daisly-trial' ? null : subscription;
+      }
+      if ((daislyBillingEnabled(org.id) || !!process.env.STRIPE_SECRET_KEY) && !org.subscription) {
         res
           .status(HttpStatus.UNAUTHORIZED)
           .json({ msg: 'No subscription found' });
@@ -97,6 +104,14 @@ export class PublicAuthMiddleware implements NestMiddleware {
           return;
         }
 
+        if (daislyBillingEnabled(overrideOrg.id)) {
+          const subscription = await this._subscriptionService.getSubscription(overrideOrg.id);
+          if (!subscription || subscription.provider === 'daisly-trial') {
+            res.status(HttpStatus.FORBIDDEN).json({ msg: 'No active subscription' });
+            return;
+          }
+          Object.assign(overrideOrg, { subscription });
+        }
         this.setOrg(req, overrideOrg);
 
         this._logger.log(

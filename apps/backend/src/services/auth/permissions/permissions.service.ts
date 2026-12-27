@@ -1,3 +1,4 @@
+import { billingEnforced, daislyBillingEnabled } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import { Ability, AbilityBuilder, AbilityClass } from '@casl/ability';
 import { Injectable } from '@nestjs/common';
 import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
@@ -20,13 +21,16 @@ export class PermissionsService {
   ) {}
   async getPackageOptions(orgId: string) {
     const subscription =
-      await this._subscriptionService.getSubscriptionByOrganizationId(orgId);
+      await (daislyBillingEnabled(orgId) ? this._subscriptionService.getSubscription(orgId) : this._subscriptionService.getSubscriptionByOrganizationId(orgId));
 
     const tier =
       subscription?.subscriptionTier ||
-      (!process.env.STRIPE_PUBLISHABLE_KEY ? 'PRO' : 'FREE');
+      (!billingEnforced(orgId) ? 'PRO' : 'FREE');
 
     const { channel, ...all } = pricing[tier];
+    if (subscription?.provider === 'daisly-trial') {
+      return { subscription, options: { ...all, channel: subscription.totalChannels, posts_per_month: 30, ai: false, webhooks: 0, public_api: false, automation_runs: 0 } };
+    }
     return {
       subscription,
       options: {
@@ -49,7 +53,7 @@ export class PermissionsService {
 
     if (
       requestedPermission.length === 0 ||
-      !process.env.STRIPE_PUBLISHABLE_KEY
+      !billingEnforced(orgId)
     ) {
       for (const [action, section] of requestedPermission) {
         can(action, section);
@@ -68,7 +72,7 @@ export class PermissionsService {
       if (section === Sections.CHANNEL) {
         // Refreshing an existing channel doesn't add a new one, so skip the limit check
         // but only if the channel actually belongs to this org
-        if (refreshChannelId) {
+        if (refreshChannelId && (!daislyBillingEnabled(orgId) || subscription)) {
           const existingIntegration =
             await this._integrationService.getIntegrationByInternalId(
               orgId,

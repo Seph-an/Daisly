@@ -1,3 +1,4 @@
+import { billingEnforced, daislyBillingEnabled } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import {
   Body,
   Controller,
@@ -94,21 +95,24 @@ export class UsersController {
     return {
       ...user,
       orgId: organization.id,
-      totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
+      organizationName: organization.name,
+      daislyBilling: daislyBillingEnabled(organization.id),
+      billingViewer: user.billingViewer,
+      totalChannels: !billingEnforced(organization.id)
         ? 10000
         : // @ts-ignore
           organization?.subscription?.totalChannels || pricing.FREE.channel,
       tier:
         // @ts-ignore
         organization?.subscription?.subscriptionTier ||
-        (!process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
+        (!billingEnforced(organization.id) ? 'ULTIMATE' : 'FREE'),
       // @ts-ignore
       role: organization?.users[0]?.role,
       // @ts-ignore
       isLifetime: !!organization?.subscription?.isLifetime,
       admin: !!user.isSuperAdmin,
       impersonate: !!impersonate,
-      isTrailing: !process.env.STRIPE_PUBLISHABLE_KEY
+      isTrailing: !billingEnforced(organization.id)
         ? false
         : organization?.isTrailing,
       allowTrial: organization?.allowTrial,

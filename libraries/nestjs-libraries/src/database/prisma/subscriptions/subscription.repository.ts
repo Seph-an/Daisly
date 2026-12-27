@@ -1,3 +1,4 @@
+import { daislyBillingEnabled, effectiveDaislySubscription } from './daisly-entitlement';
 import { Injectable } from '@nestjs/common';
 import {
   PrismaRepository,
@@ -49,10 +50,7 @@ export class SubscriptionRepository {
 
   getSubscriptionByOrganizationId(organizationId: string) {
     return this._subscription.model.subscription.findFirst({
-      where: {
-        organizationId,
-        deletedAt: null,
-      },
+      where: { organizationId, deletedAt: null },
     });
   }
 
@@ -242,7 +240,11 @@ export class SubscriptionRepository {
     });
   }
 
-  getSubscription(organizationId: string) {
+  async getSubscription(organizationId: string) {
+    if (daislyBillingEnabled(organizationId)) {
+      const org = await this._organization.model.organization.findFirst({ where: { id: organizationId, deletedAt: null }, include: { subscription: true } });
+      return org ? effectiveDaislySubscription(org, org.subscription) : null;
+    }
     return this._subscription.model.subscription.findFirst({
       where: {
         organizationId,

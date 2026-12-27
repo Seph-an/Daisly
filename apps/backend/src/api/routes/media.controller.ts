@@ -1,3 +1,4 @@
+import { billingEnforced } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import {
   BadRequestException,
   Body,
@@ -58,7 +59,7 @@ export class MediaController {
     isPicturePrompt = false
   ) {
     const total = await this._subscriptionService.checkCredits(org);
-    if (process.env.STRIPE_PUBLISHABLE_KEY && total.credits <= 0) {
+    if (billingEnforced(org.id) && total.credits <= 0) {
       return false;
     }
 

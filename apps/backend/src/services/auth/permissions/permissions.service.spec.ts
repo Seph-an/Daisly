@@ -204,7 +204,7 @@ describe('PermissionsService.check', () => {
         subscriptionTier: 'STANDARD',
         totalChannels: 3,
       } as never);
-      integrationService.getIntegrationById.mockResolvedValue({
+      integrationService.getIntegrationByInternalId.mockResolvedValue({
         id: 'own-channel',
       } as never);
 
@@ -222,13 +222,13 @@ describe('PermissionsService.check', () => {
     });
 
     it('refuses to refresh a channel belonging to another org', async () => {
-      // The cross-tenant guard: getIntegrationById is scoped by orgId, so a
+      // The cross-tenant guard: getIntegrationByInternalId is scoped by orgId, so a
       // foreign channel id resolves to null and falls through to the limit.
       subscriptionService.getSubscriptionByOrganizationId.mockResolvedValue({
         subscriptionTier: 'STANDARD',
         totalChannels: 3,
       } as never);
-      integrationService.getIntegrationById.mockResolvedValue(null as never);
+      integrationService.getIntegrationByInternalId.mockResolvedValue(null as never);
       integrationService.getIntegrationsList.mockResolvedValue(integrations(3));
 
       const ability = await service.check(
@@ -240,7 +240,7 @@ describe('PermissionsService.check', () => {
       );
 
       expect(ability.can(AuthorizationActions.Create, Sections.CHANNEL)).toBe(false);
-      expect(integrationService.getIntegrationById).toHaveBeenCalledWith(
+      expect(integrationService.getIntegrationByInternalId).toHaveBeenCalledWith(
         'org-1',
         'someone-elses-channel'
       );

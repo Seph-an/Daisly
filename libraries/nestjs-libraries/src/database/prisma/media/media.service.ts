@@ -1,3 +1,4 @@
+import { billingEnforced } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import { MediaRepository } from '@gitroom/nestjs-libraries/database/prisma/media/media.repository';
 import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
@@ -118,7 +119,7 @@ export class MediaService {
           }
           return this._openAi.generateImage(prompt);
         },
-        !!process.env.STRIPE_PUBLISHABLE_KEY
+        billingEnforced(org.id)
       );
 
       return generating;

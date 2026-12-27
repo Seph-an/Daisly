@@ -1,98 +1,89 @@
-import { Finder } from './finder';
-import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
+import { headers } from 'next/headers';
+import { DAISLY_TRIAL_DAYS } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import { marketingMetadata, Questions, TrialNote } from '../shared';
 import s from '../site.module.css';
 
 export function generateMetadata() {
-  return marketingMetadata('/pricing');
+  return marketingMetadata(
+    '/pricing',
+    'Pricing',
+    'Start a free DaislyPost trial and choose our monthly social scheduling plan.'
+  );
 }
 
-const audiences = {
-  Standard: 'For a solo creator or a local business.',
-  Team: 'For collaborators sharing a calendar.',
-  Pro: 'For agencies managing several brands.',
-  Ultimate: 'For large portfolios and frequent campaigns.',
-};
-
-const plans = Object.entries(audiences).map(([name, copy]) => ({
-  name,
-  copy,
-  plan: pricing[name.toUpperCase()],
-}));
-
-export default function Pricing() {
+export default async function Pricing() {
+  const request = await headers();
+  const backend =
+    process.env.BACKEND_INTERNAL_URL || process.env.NEXT_PUBLIC_BACKEND_URL;
+  let formatted: string | null = null;
+  try {
+    const response = await fetch(`${backend}/daisly-pricing`, {
+      cache: 'no-store',
+      headers: {
+        'x-forwarded-for': request.get('x-forwarded-for') || '',
+        'x-real-ip': request.get('x-real-ip') || '',
+      },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (response.ok) {
+      const { amount, currency } = await response.json();
+      formatted = new Intl.NumberFormat(
+        currency === 'KES' ? 'en-KE' : 'en-US',
+        { style: 'currency', currency }
+      ).format(amount / 100);
+    }
+  } catch {
+    /* The dashboard can still retrieve a fresh quote once signed in. */
+  }
   return (
     <>
       <section className={s.pricing}>
         <p className={s.label}>Pricing</p>
         <h1>
-          Room for <em>every channel.</em>
+          One plan. <em>Every channel.</em>
         </h1>
         <p className={s.intro}>
-          Count the accounts and pages you manage, then choose the team access and automation
-          you need.
+          Get started with a {DAISLY_TRIAL_DAYS}-day free trial. No payment
+          details needed.
         </p>
         <TrialNote />
-        <Finder
-          plans={plans.map(({ name, plan }) => ({
-            name,
-            channels: plan.channel!,
-            shared: plan.team_members,
-            feeds: plan.autoPost,
-          }))}
-        />
-        <fieldset className={s.comparison}>
-          <legend>Billing frequency in US dollars</legend>
-          <label>
-            <input type="radio" name="period" value="month" defaultChecked />
-            Monthly
-          </label>
-          <label>
-            <input type="radio" name="period" value="year" />
-            Yearly
-          </label>
-          <div className={s.plans}>
-            {plans.map(({ name, copy, plan }) => {
-              return (
-                <article key={name} id={name} tabIndex={-1}>
-                  <h2>{name}</h2>
-                  <p>{copy}</p>
-                  <div className={s.month}>
-                    <strong>${plan.month_price}</strong> / month
-                    <small>Billed monthly in USD</small>
-                  </div>
-                  <div className={s.year}>
-                    <strong>${plan.year_price}</strong> / year
-                    <small>Save ${plan.month_price * 12 - plan.year_price} USD per year</small>
-                  </div>
-                  <ul>
-                    <li>Up to {plan.channel} channels</li>
-                    <li>{plan.team_members ? 'Shared team access' : 'Individual access'}</li>
-                    <li>Calendar, publishing and media library</li>
-                    <li>Analytics on supported networks</li>
-                    {plan.ai && <li>AI writing assistance</li>}
-                    {plan.autoPost && <li>Automatic RSS drafts</li>}
-                    <li>
-                      {plan.automation_runs.toLocaleString('en-US')} comment automation runs
-                      per month
-                    </li>
-                    <li>{plan.clipping_minutes} minutes of video clipping per month</li>
-                    <li>{plan.webhooks.toLocaleString('en-US')} webhooks</li>
-                  </ul>
-                  <a className={s.button} href="/auth">
-                    Free Trial →
-                  </a>
-                </article>
-              );
-            })}
-          </div>
-        </fieldset>
+        <div
+          className={s.plans}
+          style={{
+            maxWidth: 480,
+            marginInline: 'auto',
+            gridTemplateColumns: '1fr',
+          }}
+        >
+          <article>
+            <h2>Daisly monthly</h2>
+            {formatted ? (
+              <p>
+                <strong>{formatted}</strong> / 30 days
+              </p>
+            ) : (
+              <p>Sign in to see your current regional price.</p>
+            )}
+            <small>
+              Secure payment through Paystack. Renew when you need more time.
+            </small>
+            <ul>
+              <li>10 connected social channels</li>
+              <li>Shared team access</li>
+              <li>Calendar, publishing and media library</li>
+              <li>Analytics on supported networks</li>
+              <li>AI writing assistance and automatic drafts</li>
+            </ul>
+            <a className={s.button} href="/auth">
+              Start free trial →
+            </a>
+          </article>
+        </div>
         <div className={s.future}>
           <h2>Explore two service concepts</h2>
           <p>
-            WhatsApp account management and a dedicated social media manager are under
-            consideration. Neither is included in current plans or available to buy. Pricing
-            has not been set.
+            WhatsApp account management and a dedicated social media manager are
+            under consideration as separate services.
           </p>
           <a href="/features/whatsapp">Try the sample chat →</a>
           <a href="/features/managed-social">Build a sample brief →</a>
@@ -101,41 +92,27 @@ export default function Pricing() {
       <Questions
         items={[
           [
-            'How do I count my channels?',
-            'Count each account or page you connect. Two brands with Instagram, LinkedIn and Facebook profiles each need six channels. Team covers that example.',
+            'What is included in my trial?',
+            'Connect up to three social channels and schedule up to 30 posts for three days. No payment method is required.',
           ],
           [
-            'What changes when I select yearly billing?',
-            'The cards show the full annual charge in US dollars. Savings compare one annual payment with twelve monthly payments for the same plan.',
+            'When will I be charged?',
+            'You choose when to pay through Paystack. A payment extends access by 30 days.',
           ],
           [
-            'What is a comment automation run?',
-            'One run means one person receives an automated reply on one post. If 50 people each get a reply on your launch post, that uses 50 runs.',
+            'What happens if I do not renew?',
+            'Your workspace and payment history remain available. Publishing and paid features pause until you renew.',
           ],
           [
-            'Do I need a team plan to schedule a post?',
-            'No. Standard includes scheduling. Team, Pro and Ultimate add shared access and automatic drafts from RSS feeds.',
+            'Can I renew early?',
+            'Yes. Any remaining trial or paid time carries forward.',
           ],
           [
-            'Does a subscription include a social media manager?',
-            'The listed subscriptions are for software. The managed service demo illustrates a possible separate service with a person reviewing your content.',
-          ],
-          [
-            'Can I use AI without giving it publishing control?',
-            'Yes. Use writing assistance to draft a caption, edit it and decide when to schedule it yourself.',
-          ],
-          [
-            'Does this page start a subscription?',
-            'No. The billing selector only compares prices. Free Trial takes you to registration, where availability depends on whether sign-ups are open.',
+            'Why is the price different in Kenya?',
+            'Daisly uses regional pricing. Customers in Kenya pay in Kenyan shillings; customers elsewhere pay in US dollars. Your workspace keeps its billing currency once you start a checkout.',
           ],
         ]}
       />
-      <section className={s.close}>
-        <h2>See what a week looks like</h2>
-        <a className={s.button} href="/#demo">
-          Explore the calendar →
-        </a>
-      </section>
     </>
   );
 }

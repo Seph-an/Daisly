@@ -1,3 +1,4 @@
+import { billingEnforced } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import { HttpException, Injectable } from '@nestjs/common';
 import { Integration, Prisma } from '@prisma/client';
 import { TemporalService } from 'nestjs-temporal-core';
@@ -401,12 +402,12 @@ export class AutomationService {
     const tier = org?.subscription?.subscriptionTier || 'FREE';
     return {
       subscription: org?.subscription,
-      total: pricing[tier]?.automation_runs || 0,
+      total: org?.subscription?.provider === 'daisly-trial' ? 0 : pricing[tier]?.automation_runs || 0,
     };
   }
 
   async hasAutomationsPlan(orgId: string) {
-    if (!process.env.STRIPE_PUBLISHABLE_KEY) {
+    if (!billingEnforced(orgId)) {
       return true;
     }
 
@@ -415,7 +416,7 @@ export class AutomationService {
 
   // The people this month can still reach, Infinity without billing
   async runsQuota(orgId: string) {
-    if (!process.env.STRIPE_PUBLISHABLE_KEY) {
+    if (!billingEnforced(orgId)) {
       return Infinity;
     }
 

@@ -126,6 +126,8 @@ export class PaymentService {
       );
 
     if (subscription) {
+      // Daisly prepaid access has no future provider charges to cancel.
+      if (subscription.provider === 'paystack') return;
       return this._paymentProviderManager
         .getProvider(subscription.provider)
         .cancelAllSubscriptions(organizationId);

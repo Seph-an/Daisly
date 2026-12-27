@@ -1,3 +1,4 @@
+import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockDeep } from 'vitest-mock-extended';
 import type { NextFunction, Request, Response } from 'express';
@@ -39,12 +40,12 @@ describe('AuthMiddleware', () => {
 
   const request = (over: Record<string, unknown> = {}) =>
     ({ headers: {}, cookies: {}, ...over }) as unknown as Request;
-  const response = () => ({ cookie: vi.fn(), header: vi.fn() }) as unknown as Response;
+  const response = () => ({ cookie: vi.fn(), header: vi.fn(), status: vi.fn().mockReturnValue({ send: vi.fn() }) }) as unknown as Response;
 
   beforeEach(() => {
     organizationService = mockDeep<OrganizationService>();
     userService = mockDeep<UsersService>();
-    middleware = new AuthMiddleware(organizationService, userService);
+    middleware = new AuthMiddleware(organizationService, userService, mockDeep<SubscriptionService>());
     next = vi.fn();
   });
 
@@ -144,7 +145,7 @@ describe('AuthMiddleware', () => {
     expect((req as unknown as { org: { id: string } }).org.id).toBe('org-2');
   });
 
-  it('falls back to the first organization when showorg matches nothing', async () => {
+  it('rejects a stale organization selection without switching workspaces', async () => {
     userService.getUserById.mockResolvedValue(buildUser());
     organizationService.getOrgsByUserId.mockResolvedValue([
       buildOrg({ id: 'org-1' }),
@@ -153,9 +154,10 @@ describe('AuthMiddleware', () => {
     const auth = AuthService.signJWT({ id: 'user-1' });
 
     const req = request({ headers: { auth, showorg: 'org-does-not-exist' } });
-    await middleware.use(req, response(), next);
-
-    expect((req as unknown as { org: { id: string } }).org.id).toBe('org-1');
+    const res = response();
+    await middleware.use(req, res, next);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('ignores organizations where the membership is disabled', async () => {
