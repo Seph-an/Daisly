@@ -4,7 +4,7 @@ Daisly offers a three-day card-free trial with three channels and 30 scheduled p
 
 ## Regional prices
 
-Kenya starts at KES 1,500 and other countries at USD 14. The global superadmin can edit both prices at `/billing/admin`. The database stores minor units and an audit record of each change. An initialized checkout keeps its original amount and currency, and a new checkout uses the current server-side price. A workspace's region is fixed at its initial checkout. Country detection uses a bundled, public-domain subset of the ip-location-db user-country dataset (IPv4 and IPv6); source and checksums are recorded in the JSON file. For a refreshed dataset, extract only KE ranges from the latest user-country releases; no client IP is sent to a geolocation service.
+Launch checkout uses KES 1,500 everywhere. The USD 14 price for customers outside Kenya is recorded for activation once the merchant supports USD. The global superadmin can edit both prices at `/billing/admin`. The database stores minor units and an audit record of each change. An initialized checkout keeps its original amount and currency, and a new checkout uses the current server-side price. A workspace's region is fixed at its initial checkout, and all checkouts remain in KES while USD is disabled. Country detection uses a bundled, public-domain subset of the ip-location-db user-country dataset (IPv4 and IPv6); source and checksums are recorded in the JSON file. For a refreshed dataset, extract only KE ranges from the latest user-country releases; no client IP is sent to a geolocation service.
 
 ## Rollout
 

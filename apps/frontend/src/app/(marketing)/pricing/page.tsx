@@ -108,8 +108,10 @@ export default async function Pricing() {
             'Yes. Any remaining trial or paid time carries forward.',
           ],
           [
-            'Why is the price different in Kenya?',
-            'Daisly uses regional pricing. Customers in Kenya pay in Kenyan shillings; customers elsewhere pay in US dollars. Your workspace keeps its billing currency once you start a checkout.',
+            'What currency will I pay in?',
+            process.env.DAISLY_USD_CHECKOUT_ENABLED === 'true'
+              ? 'Customers in Kenya pay in Kenyan shillings, and customers elsewhere pay in US dollars.'
+              : 'Daisly uses Kenyan shillings for all customers during the initial billing rollout. International customers can pay with the payment methods Paystack supports.',
           ],
         ]}
       />

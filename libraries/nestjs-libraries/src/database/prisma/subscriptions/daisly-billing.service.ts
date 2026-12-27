@@ -82,11 +82,18 @@ export class DaislyBillingService implements OnModuleInit {
     );
   }
 
+  private quote(
+    prices: { kesAmount: number; usdAmount: number },
+    region: BillingRegion
+  ) {
+    return region === 'GLOBAL' && this.checkoutEnabled('USD')
+      ? { amount: prices.usdAmount, currency: 'USD' }
+      : { amount: prices.kesAmount, currency: 'KES' };
+  }
+
   async price(region: BillingRegion) {
     const prices = await this.prices();
-    return region === 'KE'
-      ? { amount: prices.kesAmount, currency: 'KES' }
-      : { amount: prices.usdAmount, currency: 'USD' };
+    return this.quote(prices, region);
   }
 
   async updatePrices(
@@ -221,10 +228,7 @@ export class DaislyBillingService implements OnModuleInit {
       const prices =
         (await tx.daislyPricing.findUnique({ where: { id: 'default' } })) ||
         daislyDefaultPrices();
-      const price =
-        region === 'KE'
-          ? { amount: prices.kesAmount, currency: 'KES' }
-          : { amount: prices.usdAmount, currency: 'USD' };
+      const price = this.quote(prices, region);
       if (!this.checkoutEnabled(price.currency))
         throw new ServiceUnavailableException(
           'USD checkout is not yet available.'

@@ -110,9 +110,15 @@ describe.skipIf(!testUrl)(
           amount: 160000,
           currency: 'KES',
         });
+        vi.stubEnv('DAISLY_USD_CHECKOUT_ENABLED', 'true');
         expect(await service.price('GLOBAL')).toEqual({
           amount: 1500,
           currency: 'USD',
+        });
+        vi.stubEnv('DAISLY_USD_CHECKOUT_ENABLED', 'false');
+        expect(await service.price('GLOBAL')).toEqual({
+          amount: 160000,
+          currency: 'KES',
         });
         await expect(
           service.updatePrices(viewer, { kesAmount: 100, usdAmount: 100 })
