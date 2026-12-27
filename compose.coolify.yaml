@@ -4,7 +4,7 @@ services:
   daisly:
     mem_limit: 3g
     cpus: "2"
-    image: ghcr.io/seph-an/daisly@sha256:d975b7f1a966c71697dd47ecbf1adf4943b65a91107f9260246d3f9c7ee57d9c
+    image: ghcr.io/seph-an/daisly@sha256:9602a751205f70290b033aa1cd34347a2e995eb2efdc996468a1d1ae8fad0c3d
     restart: unless-stopped
     expose: ["5000"]
     environment:
@@ -21,6 +21,16 @@ services:
       NEXT_PUBLIC_UPLOAD_DIRECTORY: /uploads
       IS_GENERAL: 'true'
       DISABLE_REGISTRATION: 'false'
+      DAISLY_BILLING_ENABLED: ${DAISLY_BILLING_ENABLED:-false}
+      DAISLY_BILLING_START_AT: ${DAISLY_BILLING_START_AT:-}
+      DAISLY_KES_AMOUNT: ${DAISLY_KES_AMOUNT:-150000}
+      DAISLY_USD_AMOUNT: ${DAISLY_USD_AMOUNT:-1400}
+      DAISLY_PAYSTACK_TEST_ORG_ID: ${DAISLY_PAYSTACK_TEST_ORG_ID:-}
+      DAISLY_PAYSTACK_TEST_REGION: ${DAISLY_PAYSTACK_TEST_REGION:-}
+      DAISLY_USD_CHECKOUT_ENABLED: ${DAISLY_USD_CHECKOUT_ENABLED:-false}
+      DAISLY_PAYSTACK_MODE: ${DAISLY_PAYSTACK_MODE:-test}
+      DAISLY_SUPERADMIN_USER_ID: ${DAISLY_SUPERADMIN_USER_ID:-}
+      PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
     volumes:
       - uploads:/uploads
       - config:/config
