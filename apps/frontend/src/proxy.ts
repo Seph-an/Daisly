@@ -14,6 +14,9 @@ acceptLanguage.languages(languages);
 // This function can be marked `async` if using `await` inside
 export async function proxy(request: NextRequest) {
   const nextUrl = request.nextUrl;
+  if (nextUrl.pathname === '/.well-known/apple-developer-merchantid-domain-association') {
+    return NextResponse.next();
+  }
   const authCookie =
     request.cookies.get('auth') ||
     request.headers.get('auth') ||
