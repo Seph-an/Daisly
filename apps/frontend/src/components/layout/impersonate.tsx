@@ -1,3 +1,6 @@
+import styles from './admin-tools.module.css';
+import { usePathname } from 'next/navigation';
+import Link from 'next/link';
 import { Input } from '@gitroom/react/form/input';
 import { ChangeEventHandler, FC, useCallback, useMemo, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
@@ -10,13 +13,97 @@ import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { setCookie } from '@gitroom/frontend/components/layout/layout.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import {
+  useActiveModalId,
+  useModals,
+} from '@gitroom/frontend/components/layout/new-modal';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { Button } from '@gitroom/react/form/button';
 import { ImportDebugPostModal } from '@gitroom/frontend/components/launches/import-debug-post.modal';
 import { useForm, FormProvider } from 'react-hook-form';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { AdminAddTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/admin.add.team.member.dto';
+
+type ToolIconName =
+  | 'import'
+  | 'announcement'
+  | 'errors'
+  | 'stats'
+  | 'search'
+  | 'user';
+const toolPaths: Record<ToolIconName, string> = {
+  import: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+  announcement: 'M3 11v3h4l3 5h2v-5l7 3V5l-7 3H7a4 4 0 0 0-4 3zM19 11h2',
+  errors: 'M12 3 2 20h20zM12 9v4m0 3h.01',
+  stats: 'M4 4v16h16M8 16v-5m4 5V7m4 9v-3m4 3V5',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4',
+  user: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
+};
+function ToolIcon({ name }: { name: ToolIconName }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={toolPaths[name]} />
+    </svg>
+  );
+}
+function AdminTool({
+  icon,
+  label,
+  description,
+  href,
+  onClick,
+}: {
+  icon: ToolIconName;
+  label: string;
+  description: string;
+} & (
+  | { href: string; onClick?: never }
+  | { href?: never; onClick: () => void }
+)) {
+  const pathname = usePathname();
+  const activeModal = useActiveModalId();
+  const active = activeModal
+    ? activeModal === `admin-tool-${icon}`
+    : !!href && pathname === href;
+  const content = (
+    <>
+      <span className={styles.toolIcon}>
+        <ToolIcon name={icon} />
+      </span>
+      <span className={styles.toolText}>
+        <strong>{label}</strong>
+        <small>{description}</small>
+      </span>
+    </>
+  );
+  return href ? (
+    <Link
+      href={href}
+      className={styles.tool}
+      aria-current={active ? 'page' : undefined}
+    >
+      {content}
+    </Link>
+  ) : (
+    <button
+      type="button"
+      className={styles.tool}
+      onClick={onClick}
+      aria-haspopup="dialog"
+      aria-expanded={active}
+    >
+      {content}
+    </button>
+  );
+}
 
 interface Charge {
   id: string;
@@ -34,13 +121,17 @@ interface Charge {
 
 const useCharges = () => {
   const fetch = useFetch();
-  return useSWR<Charge[]>('/billing/charges', async () => {
-    return (await fetch('/billing/charges')).json();
-  }, {
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    revalidateIfStale: false,
-  });
+  return useSWR<Charge[]>(
+    '/billing/charges',
+    async () => {
+      return (await fetch('/billing/charges')).json();
+    },
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+    }
+  );
 };
 
 interface CouponInfo {
@@ -62,13 +153,17 @@ interface CouponInfo {
 
 const useCouponInfo = () => {
   const fetch = useFetch();
-  return useSWR<CouponInfo>('/billing/coupon-info', async () => {
-    return (await fetch('/billing/coupon-info')).json();
-  }, {
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    revalidateIfStale: false,
-  });
+  return useSWR<CouponInfo>(
+    '/billing/coupon-info',
+    async () => {
+      return (await fetch('/billing/coupon-info')).json();
+    },
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+    }
+  );
 };
 
 const ApplyCouponModal: FC<{ close: () => void }> = ({ close }) => {
@@ -176,8 +271,7 @@ const ApplyCouponModal: FC<{ close: () => void }> = ({ close }) => {
       const json = await response.json().catch(() => ({}));
       if (!response.ok || !json.applied) {
         toast.show(
-          json.reason ||
-            t('apply_coupon_failed', 'Could not apply the coupon'),
+          json.reason || t('apply_coupon_failed', 'Could not apply the coupon'),
           'warning'
         );
         return;
@@ -227,7 +321,10 @@ const ApplyCouponModal: FC<{ close: () => void }> = ({ close }) => {
               {!info.coupons.length && t('none', 'None')}
             </div>
             {info.coupons.map((coupon, index) => (
-              <div key={index} className="ps-[10px] flex items-center gap-[10px]">
+              <div
+                key={index}
+                className="ps-[10px] flex items-center gap-[10px]"
+              >
                 <div>
                   -{' '}
                   {coupon.type === 'percentage'
@@ -510,7 +607,11 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
                         className="inline-flex items-center justify-center w-[28px] h-[28px] rounded-[4px] hover:bg-tableBorder transition-colors"
-                        title={charge.invoice_pdf ? t('download_invoice', 'Download Invoice') : t('view_receipt', 'View Receipt')}
+                        title={
+                          charge.invoice_pdf
+                            ? t('download_invoice', 'Download Invoice')
+                            : t('view_receipt', 'View Receipt')
+                        }
                       >
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
@@ -694,8 +795,12 @@ const AddAnnouncementModal: FC<{ close: () => void }> = ({ close }) => {
             <div
               key={opt.value}
               onClick={() => setColor(opt.value)}
-              className={`flex-1 text-center py-[8px] rounded-[8px] text-white text-[13px] cursor-pointer transition-opacity ${opt.className} ${
-                color === opt.value ? 'opacity-100 ring-2 ring-white' : 'opacity-40'
+              className={`flex-1 text-center py-[8px] rounded-[8px] text-white text-[13px] cursor-pointer transition-opacity ${
+                opt.className
+              } ${
+                color === opt.value
+                  ? 'opacity-100 ring-2 ring-white'
+                  : 'opacity-40'
               }`}
             >
               {opt.label}
@@ -723,18 +828,22 @@ const AddAnnouncement = () => {
 
   const handleClick = useCallback(() => {
     openModal({
+      id: 'admin-tool-announcement',
       title: t('add_announcement', 'Add Announcement'),
       children: (close) => <AddAnnouncementModal close={close} />,
     });
   }, []);
 
   return (
-    <div
-      className="px-[10px] rounded-[4px] bg-green-700 text-white cursor-pointer whitespace-nowrap"
+    <AdminTool
+      icon="announcement"
+      label={t('add_announcement', 'Add Announcement')}
+      description={t(
+        'admin_announcement_description',
+        'Publish a notice to users'
+      )}
       onClick={handleClick}
-    >
-      {t('add_announcement', 'Add Announcement')}
-    </div>
+    />
   );
 };
 
@@ -986,9 +1095,7 @@ const GrantCreditsModal: FC = () => {
             'granted_clipping_minutes',
             'Clipping minutes granted this period:'
           )}{' '}
-          <span className="font-[600]">
-            {granted?.clipping_minutes ?? '-'}
-          </span>
+          <span className="font-[600]">{granted?.clipping_minutes ?? '-'}</span>
         </div>
       </div>
       <div className="flex gap-[8px]">
@@ -1068,31 +1175,25 @@ const GrantCredits = () => {
 
 const ViewErrors = () => {
   const t = useT();
-  const handleClick = useCallback(() => {
-    window.location.href = '/admin/errors';
-  }, []);
   return (
-    <div
-      className="px-[10px] rounded-[4px] bg-blue-700 text-white cursor-pointer whitespace-nowrap"
-      onClick={handleClick}
-    >
-      {t('view_errors', 'View Errors')}
-    </div>
+    <AdminTool
+      icon="errors"
+      label={t('view_errors', 'View Errors')}
+      description={t('admin_errors_description', 'Inspect publishing failures')}
+      href="/admin/errors"
+    />
   );
 };
 
 const ViewStats = () => {
   const t = useT();
-  const handleClick = useCallback(() => {
-    window.location.href = '/admin/stats';
-  }, []);
   return (
-    <div
-      className="px-[10px] rounded-[4px] bg-purple-700 text-white cursor-pointer whitespace-nowrap"
-      onClick={handleClick}
-    >
-      {t('view_stats', 'View Stats')}
-    </div>
+    <AdminTool
+      icon="stats"
+      label={t('view_stats', 'View Stats')}
+      description={t('admin_stats_description', 'Monitor platform activity')}
+      href="/admin/stats"
+    />
   );
 };
 
@@ -1102,6 +1203,7 @@ const ImportDebugPost = () => {
 
   const handleClick = useCallback(() => {
     openModal({
+      id: 'admin-tool-import',
       title: t('import_debug_post', 'Import Debug Post'),
       maxSize: 800,
       children: (close) => <ImportDebugPostModal close={close} />,
@@ -1109,12 +1211,12 @@ const ImportDebugPost = () => {
   }, []);
 
   return (
-    <div
-      className="px-[10px] rounded-[4px] bg-yellow-600 text-white cursor-pointer whitespace-nowrap"
+    <AdminTool
+      icon="import"
+      label={t('import_debug_post', 'Import Debug Post')}
+      description={t('admin_debug_description', 'Reproduce a post issue')}
       onClick={handleClick}
-    >
-      {t('import_debug_post', 'Import Debug Post')}
-    </div>
+    />
   );
 };
 
@@ -1215,7 +1317,10 @@ const SwitchUser = () => {
     } catch {
       setSwitching(false);
       toaster.show(
-        t('switch_user_failed', 'The user switch failed and nothing was changed'),
+        t(
+          'switch_user_failed',
+          'The user switch failed and nothing was changed'
+        ),
         'warning'
       );
     }
@@ -1226,7 +1331,10 @@ const SwitchUser = () => {
       <div className="flex-1 min-w-[220px]">
         <Input
           autoComplete="off"
-          placeholder={t('select_user_to_switch_to', 'Select user to switch to')}
+          placeholder={t(
+            'select_user_to_switch_to',
+            'Select user to switch to'
+          )}
           name="switchUser"
           disableForm={true}
           label=""
@@ -1339,77 +1447,81 @@ export const Impersonate = () => {
     );
   }, [data]);
   return (
-    <div>
-      <div className="bg-forth h-[52px] mobile:h-auto mobile:py-[8px] mobile:px-[8px] flex justify-center items-center border-input border rounded-[8px] text-white">
-        <div
-          className={`relative flex flex-col ${
-            user?.impersonate ? 'w-full px-[20px] mobile:px-0' : 'w-[600px] mobile:w-full'
-          }`}
-        >
-          <div className="relative z-[1]">
-            {user?.impersonate ? (
-              <div className="text-center flex justify-center items-center gap-[10px] mobile:flex-wrap">
-                <div className="whitespace-nowrap">
-                  {t('currently_impersonating', 'Currently Impersonating')}
+    <div className={styles.toolbar}>
+      {user?.impersonate ? (
+        <div className={styles.session}>
+          <span className={styles.sessionLabel}>
+            <span className={styles.toolIcon}>
+              <ToolIcon name="user" />
+            </span>
+            {t('currently_impersonating', 'Currently Impersonating')}
+          </span>
+          <button
+            type="button"
+            className={styles.endSession}
+            onClick={stopImpersonating}
+          >
+            {t('stop_impersonating', 'End impersonation')}
+          </button>
+          {user?.tier?.current === 'FREE' && <Subscription />}
+          {user?.tier?.team_members && <AddTeamMember />}
+          {billingEnabled && <ManageBilling />}
+          {billingEnabled && <GrantCredits />}
+          <SwitchUser />
+        </div>
+      ) : (
+        <div className={styles.grid}>
+          <div className={styles.searchWrap}>
+            <label
+              htmlFor="admin-impersonate-search"
+              className={styles.searchLabel}
+            >
+              {t('admin_find_user', 'Find a user to impersonate')}
+            </label>
+            <div className={styles.search}>
+              <ToolIcon name="search" />
+              <input
+                id="admin-impersonate-search"
+                autoComplete="off"
+                placeholder={t('admin_search_user', 'Name, email or workspace')}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setName('');
+                }}
+              />
+            </div>
+            {!!data?.length && (
+              <>
+                <div
+                  className="bg-primary/80 fixed start-0 top-0 w-full h-full z-[998]"
+                  onClick={() => setName('')}
+                />
+                <div className={styles.dropdown}>
+                  {mapData?.map((result: any) => (
+                    <button
+                      type="button"
+                      className={styles.result}
+                      onClick={setUser(result?.id)}
+                      key={result?.id}
+                    >
+                      <strong>{result?.name || result?.email}</strong>
+                      <small>
+                        {result?.name ? `${result.email} · ` : ''}
+                        {result?.orgName} ({result?.role} / {result?.tier})
+                      </small>
+                    </button>
+                  ))}
                 </div>
-                <div>
-                  <div
-                    className="px-[10px] rounded-[4px] bg-red-500 text-white cursor-pointer"
-                    onClick={stopImpersonating}
-                  >
-                    X
-                  </div>
-                </div>
-                {user?.tier?.current === 'FREE' && <Subscription />}
-                {user?.tier?.team_members && <AddTeamMember />}
-                {billingEnabled && <ManageBilling />}
-                {billingEnabled && <GrantCredits />}
-                <SwitchUser />
-              </div>
-            ) : (
-              <div className="flex items-center gap-[10px] mobile:flex-wrap">
-                <div className="flex-1 mobile:basis-full">
-                  <Input
-                    autoComplete="off"
-                    placeholder="Write the user details"
-                    name="impersonate"
-                    disableForm={true}
-                    label=""
-                    removeError={true}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </div>
-                <ImportDebugPost />
-                <AddAnnouncement />
-                <ViewErrors />
-                <ViewStats />
-              </div>
+              </>
             )}
           </div>
-          {!!data?.length && (
-            <>
-              <div
-                className="bg-primary/80 fixed start-0 top-0 w-full h-full z-[998]"
-                onClick={() => setName('')}
-              />
-              <div className="absolute top-[100%] w-max min-w-full max-w-[90vw] start-0 bg-sixth border border-customColor6 text-textColor z-[999]">
-                {mapData?.map((user: any) => (
-                  <div
-                    onClick={setUser(user?.id)}
-                    key={user?.id}
-                    className="p-[10px] border-b border-customColor6 hover:bg-tableBorder cursor-pointer whitespace-nowrap truncate"
-                  >
-                    {t('user_1', 'user:')}
-                    {user?.id?.split('-')?.at(-1)} - {user?.name} - {user?.email}{' '}
-                    - {user?.orgName} ({user?.role} / {user?.tier})
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
+          <ImportDebugPost />
+          <AddAnnouncement />
+          <ViewErrors />
+          <ViewStats />
         </div>
-      </div>
+      )}
     </div>
   );
 };

@@ -67,6 +67,9 @@ const useModalStore = create<State>((set) => ({
   closeAll: () => set({ modalManager: [] }),
 }));
 
+export const useActiveModalId = () =>
+  useModalStore((state) => state.modalManager.at(-1)?.id);
+
 const CurrentModalContext = createContext({ id: '' });
 
 interface ModalManagerInterface extends ModalManagerStoreInterface {

@@ -6,9 +6,11 @@ export const metadata: Metadata = {
   title: 'Billing',
 };
 export default async function Page() {
-  return (
+  return process.env.STRIPE_PUBLISHABLE_KEY ? (
     <div className="bg-newBgColorInner flex-1 flex-col flex p-[20px] gap-[12px]">
-      {process.env.STRIPE_PUBLISHABLE_KEY ? <BillingComponent /> : <DaislyBilling />}
+      <BillingComponent />
     </div>
+  ) : (
+    <DaislyBilling />
   );
 }

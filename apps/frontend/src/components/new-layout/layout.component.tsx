@@ -108,7 +108,10 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
               )}
             >
               <div>{user?.admin ? <Impersonate /> : <div />}</div>
-              {user.tier === 'FREE' && isGeneral && billingEnabled && !user.daislyBilling ? (
+              {user.tier === 'FREE' &&
+              isGeneral &&
+              billingEnabled &&
+              !user.daislyBilling ? (
                 <FirstBillingComponent />
               ) : (
                 <>
@@ -131,8 +134,10 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                       <div
                         id="left-menu"
                         className={clsx(
-                          'fixed h-full w-[64px] start-[20px] flex flex-1 top-0 mobile:static mobile:h-auto mobile:min-h-full mobile:mx-auto',
-                          user?.admin && 'pt-[52px] max-h-[1000px]:w-[500px]'
+                          'w-[64px] flex mobile:static mobile:h-auto mobile:min-h-full mobile:mx-auto',
+                          user?.admin
+                            ? 'sticky top-[12px] mx-auto h-[calc(100vh-100px)] flex-none'
+                            : 'fixed h-full start-[20px] flex-1 top-0'
                         )}
                       >
                         <div className="flex flex-col h-full gap-[32px] mobile:gap-[16px] flex-1 min-w-0 pt-[12px] pb-[20px] mobile:pb-[12px]">
@@ -168,7 +173,9 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                         </button>
                         <div className="text-[24px] mobile:text-[20px] font-[600] flex flex-1 min-w-0">
                           {pathname === '/launches' && (
-                            <span className="planner-brand mobile:hidden">DaislyPost</span>
+                            <span className="planner-brand mobile:hidden">
+                              DaislyPost
+                            </span>
                           )}
                           <Title />
                         </div>
