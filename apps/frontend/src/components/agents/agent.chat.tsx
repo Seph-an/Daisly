@@ -157,14 +157,18 @@ const LoadMessages: FC<{ id: string }> = ({ id }) => {
 
 const Message: FC<UserMessageProps> = (props) => {
   const convertContentToImagesAndVideo = useMemo(() => {
-    const content = props.message?.content || '';
-    const text =
-      typeof content === 'string'
-        ? content
-        : content.map((p) => (p.type === 'text' ? p.text : '')).join('');
+    const content: unknown = props.message?.content;
+    const text = Array.isArray(content)
+      ? content
+          .map((part) =>
+            part?.type === 'text' && typeof part.text === 'string' ? part.text : ''
+          )
+          .join('')
+      : typeof content === 'string'
+      ? content
+      : '';
 
-    // the message is what someone typed (a teammate's in a shared thread):
-    // it stays text, only the media lines the input adds become tags
+    // Escape the message before adding markup for the media lines.
     return text
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
