@@ -1,5 +1,6 @@
 'use client';
 
+import { featuredChannels } from '@gitroom/frontend/featured-channels';
 import useSWR from 'swr';
 import { useCallback, useMemo, useState } from 'react';
 import { orderBy, uniqBy } from 'lodash';
@@ -20,13 +21,14 @@ import useCookie from 'react-use-cookie';
 import { SVGLine } from '@gitroom/frontend/components/launches/launches.component';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 
-// Every provider with channel analytics, for the empty state
+// Only advertise featured channels that support analytics.
 const useAnalyticsProviders = (enabled: boolean) => {
   const fetch = useFetch();
   const load = useCallback(async () => {
-    return (await (await fetch('/integrations')).json()).social.filter(
-      (p: any) => p.analyticsDays?.length
-    );
+    const { social }: {
+      social: { identifier: string; name: string; analyticsDays?: number[] }[];
+    } = await (await fetch('/integrations')).json();
+    return featuredChannels(social).filter((provider) => provider.analyticsDays?.length);
   }, []);
   return useSWR(enabled ? 'analytics-providers' : null, load, {
     revalidateOnFocus: false,
@@ -126,7 +128,7 @@ export const PlatformAnalytics = () => {
           <div className="text-[20px]">
             {t('supported', 'Supported:')}
             {uniqBy(
-              analyticsProviders.map((p: any) => p.name),
+              analyticsProviders.map((p) => p.name),
               (p: string) => p.toLowerCase()
             ).join(', ')}
           </div>

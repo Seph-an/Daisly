@@ -9,7 +9,7 @@ const posts = [
   ['Tue', '15', 'x', 'X', '11:30 AM', 'Behind the itinerary', 'Meet the local guides who helped us map a slower route along the coast.'],
   ['Wed', '16', 'youtube', 'YouTube', '1:00 PM', 'A weekend by the sea', 'Watch our two-day trip unfold with a sunrise walk, a market stop and a sunset swim.'],
   ['Thu', '17', 'tiktok', 'TikTok', '5:15 PM', 'Pack for two nights', 'One bag, two days, three swims. Here’s what made the cut.'],
-  ['Fri', '18', 'facebook', 'Facebook', '8:30 AM', 'Pick your first stop', 'A swim before breakfast or coffee at the harbour? Tell us how you start your holiday.'],
+  ['Fri', '18', 'pinterest', 'Pinterest', '8:30 AM', 'Pick your first stop', 'A swim before breakfast or coffee at the harbour? Tell us how you start your holiday.'],
 ];
 
 const ROTATION_INTERVAL_MS = 6500;

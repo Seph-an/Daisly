@@ -1,5 +1,6 @@
 'use client';
 
+import { featuredChannels } from '@gitroom/frontend/featured-channels';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import React, { FC, useCallback, useMemo } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
@@ -704,17 +705,16 @@ export const AddProviderComponent: FC<{
   const t = useT();
 
   return (
-    <div className="w-full flex flex-col gap-[20px] rounded-[4px] relative]">
+    <div className="w-full flex flex-col gap-[20px] rounded-[4px] relative">
       <div className="flex flex-col">
         <div
           className={clsx(
             isMobile && 'gap-[20px] flex flex-col',
             !isMobile &&
-              'grid grid-cols-5 gap-[10px] justify-items-center justify-center mobile:!grid-cols-3',
-            isMobile ? {} : onboarding ? 'grid-cols-9' : 'grid-cols-5'
+              'grid grid-cols-5 gap-[10px] mobile:grid-cols-3'
           )}
         >
-          {social
+          {featuredChannels(social)
             .filter((item) => {
               if (!props.invite) {
                 return true;
@@ -728,8 +728,10 @@ export const AddProviderComponent: FC<{
               );
             })
             .map((item) => (
-              <div
+              <button
+                type="button"
                 key={item.identifier}
+                aria-label={item.name}
                 onClick={getSocialLink(
                   props.invite,
                   item.identifier,
@@ -747,26 +749,24 @@ export const AddProviderComponent: FC<{
                 className={clsx(
                   isMobile
                     ? 'flex-row h-[72px] p-[16px]'
-                    : 'flex-col p-[10px] h-[100px] justify-center mobile:text-[13px] mobile:leading-[1.2]',
-                  'w-full text-[14px] rounded-[8px] bg-newTableHeader text-textColor relative items-center flex gap-[10px] cursor-pointer'
+                    : 'flex-col px-[6px] py-[12px] min-h-[108px] justify-center mobile:text-[13px]',
+                  'w-full min-w-0 text-[14px] leading-tight rounded-[12px] bg-newTableHeader text-textColor relative items-center flex gap-[10px] cursor-pointer hover:bg-boxFocused hover:text-textItemFocused focus-visible:ring-2 focus-visible:ring-btnPrimary transition-colors'
                 )}
               >
-                <div>
+                <span
+                  className="flex items-center justify-center h-[32px]"
+                  aria-hidden="true"
+                >
                   <PlatformIcon
                     identifier={item.identifier}
                     size={32}
                     iconClassName={clsx(
                       'w-[32px] h-[32px]',
-                      item.identifier !== 'google_my_business' && 'rounded-full'
+                      item.identifier !== 'gmb' && 'rounded-full'
                     )}
                   />
-                </div>
-                <div
-                  className={clsx(
-                    isMobile ? '' : 'whitespace-pre-wrap',
-                    'text-center'
-                  )}
-                >
+                </span>
+                <span className="text-center text-balance">
                   {item.name}
                   {!!item.toolTip && !isMobile && (
                     <svg
@@ -783,8 +783,8 @@ export const AddProviderComponent: FC<{
                       />
                     </svg>
                   )}
-                </div>
-              </div>
+                </span>
+              </button>
             ))}
         </div>
       </div>

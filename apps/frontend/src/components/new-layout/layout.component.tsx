@@ -130,7 +130,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                     )}
                     <div
                       className={clsx(
-                        'flex flex-col bg-newBgColorInner w-[80px] rounded-[12px] mobile:fixed mobile:top-0 mobile:bottom-0 mobile:start-0 mobile:z-[491] mobile:rounded-none mobile:overflow-y-auto mobile:overflow-x-hidden',
+                        'flex flex-col shrink-0 bg-newBgColorInner w-[88px] rounded-[16px] mobile:fixed mobile:top-0 mobile:bottom-0 mobile:start-0 mobile:z-[491] mobile:rounded-none mobile:overflow-y-auto mobile:overflow-x-hidden',
                         !menuOpen && 'mobile:hidden'
                       )}
                       onClick={() => setMenuOpen(false)}
@@ -138,21 +138,19 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                       <div
                         id="left-menu"
                         className={clsx(
-                          'w-[64px] flex mobile:static mobile:h-auto mobile:min-h-full mobile:mx-auto',
+                          'w-[72px] flex flex-col overflow-y-auto [scrollbar-width:none] mobile:static mobile:h-auto mobile:min-h-full mobile:mx-auto',
                           user?.admin
                             ? 'sticky top-[12px] mx-auto h-[calc(100vh-100px)] flex-none'
-                            : 'fixed h-full start-[20px] flex-1 top-0'
+                            : 'fixed h-[calc(100dvh-24px)] start-[20px] top-[12px]'
                         )}
                       >
-                        <div className="flex flex-col h-full gap-[32px] mobile:gap-[16px] flex-1 min-w-0 pt-[12px] pb-[20px] mobile:pb-[12px]">
-                          <div className="flex justify-center">
-                            <Logo />
-                          </div>
+                        <Logo className="mx-auto mt-[10px] mb-[20px] custom:mb-[12px] shrink-0" />
+                        <nav className="blurMe flex flex-col grow gap-[20px] pb-[12px] mobile:pb-[max(12px,env(safe-area-inset-bottom))]">
                           <TopMenu />
-                        </div>
+                        </nav>
                       </div>
                     </div>
-                    <div className="flex-1 min-w-0 bg-newBgLineColor rounded-[12px] overflow-hidden flex flex-col gap-[1px] blurMe">
+                    <div className="workspace-panel flex-1 min-w-0 bg-newBgLineColor rounded-[12px] overflow-hidden flex flex-col gap-[1px] blurMe">
                       {/* relative: the notifications popup spans this bar on phones */}
                       <div className="workspace-header relative flex bg-newBgColorInner h-[80px] mobile:h-[64px] px-[20px] mobile:px-[12px] gap-[12px] items-center">
                         <button

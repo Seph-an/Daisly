@@ -67,7 +67,7 @@ function Queue() {
   return (
     <>
       <Choices
-        options={['Instagram', 'Facebook', 'LinkedIn']}
+        options={['Instagram', 'Pinterest', 'LinkedIn']}
         value={network}
         choose={(value) => {
           setNetwork(value);
@@ -204,7 +204,7 @@ function Replies() {
 
 const prompts = {
   Schedule: 'Schedule the beach guide on Instagram for Friday at 9 AM.',
-  'Post now': 'Publish the beach guide to Facebook now.',
+  'Post now': 'Publish the beach guide to Pinterest now.',
   Report: 'Which post got the most replies this week?',
 };
 
@@ -220,15 +220,15 @@ function Chat() {
     !/cancel|stop|don't|do not|never/.test(request) &&
     !report &&
     (schedule || publish) &&
-    !!message.match(/instagram|facebook/i);
-  const network = request.includes('facebook') ? 'Facebook' : 'Instagram';
+    !!message.match(/instagram|pinterest/i);
+  const network = request.includes('pinterest') ? 'Pinterest' : 'Instagram';
   const time =
     request.includes('friday') && /9\s*am/i.test(request) ? 'Friday, 9 AM local time' : '';
   const valid = canConfirm && (!schedule || !!time);
   const answer = report
     ? 'Packing tips led with 96 replies. The beach guide got 58 and the sunset reel got 42. The sunset reel reached 3,250 people.'
     : !canConfirm
-      ? 'Try “Schedule on Instagram for Friday at 9 AM”, “Publish to Facebook now” or “Show my weekly report”.'
+      ? 'Try “Schedule on Instagram for Friday at 9 AM”, “Publish to Pinterest now” or “Show my weekly report”.'
       : !valid
         ? 'This sample has one free slot. Try “Schedule on Instagram for Friday at 9 AM”.'
         : `“Three quiet beaches for your next long weekend.”\n\n${network} · ${schedule ? time : 'Immediately'}\nUse the coastal illustration and this caption?`;

@@ -41,7 +41,7 @@
     --new-table-border: #393545;
   }
 
-  .blurMe {
+  .workspace-panel {
     border: 1px solid var(--new-table-border);
     border-radius: 20px;
     box-shadow: 0 6px 24px #3725670a;
@@ -151,6 +151,6 @@
   @media (max-width: 1025px) {
     .planner-date { padding: 5px 0 0; }
     .planner-month > .sticky > div { font-size: clamp(10px, 2.8vw, 13px); }
-    .blurMe { border-radius: 14px; }
+    .workspace-panel { border-radius: 14px; }
   }
 }

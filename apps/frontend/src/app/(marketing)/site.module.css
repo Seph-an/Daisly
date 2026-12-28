@@ -159,7 +159,8 @@
 }
 .networks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; padding: 28px 4%; border-block: 1px solid var(--line); }
 .networks span { gap: 9px; font-size: .92rem; font-weight: 700; }
-.networks img { border-radius: 6px; }
+.networks img { flex-shrink: 0; }
+.networks img[src$=".png"] { border-radius: 6px; }
 .section, .questions { padding-block: var(--space); }
 .features, .plans { display: grid; gap: 14px; margin-top: 36px; }
 .features article, .plans article {
@@ -267,8 +268,10 @@
   .document .ctas a { font-size: .85rem; padding-inline: 13px; }
   .bar { font-size: .85rem; }
 }
+@media (min-width: 760px) {
+  .networks { grid-template-columns: repeat(5, 1fr); gap: 20px 12px; padding-inline: 0; }
+}
 @media (min-width: 600px) {
-  .networks { grid-template-columns: repeat(4, 1fr); }
   .features, .plans { grid-template-columns: repeat(2, 1fr); }
   .hero h1 { font-size: clamp(3rem, 8vw, 4.65rem); }
 }
@@ -283,7 +286,7 @@
   .questions, .workflow { grid-template-columns: 2fr 3fr; gap: 9%; }
 }
 @media (min-width: 1120px) {
-  .networks { display: flex; justify-content: space-between; padding-inline: 0; }
+  .networks { padding-inline: 3%; gap: 24px; }
   .plans { grid-template-columns: repeat(4, 1fr); }
 }
 

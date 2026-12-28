@@ -1,3 +1,4 @@
+import { featuredNetworks } from '../../featured-channels';
 import { featureSlugs } from '../../feature-routes';
 import { guides } from './catalog';
 import { Tour } from './tour';
@@ -10,16 +11,6 @@ export function generateMetadata() {
   return marketingMetadata('/');
 }
 
-const networks = [
-  'Instagram',
-  'Facebook',
-  'LinkedIn',
-  'TikTok',
-  'YouTube',
-  'Pinterest',
-  'Threads',
-  'Bluesky',
-];
 export default function Home() {
   return (
     <>
@@ -47,12 +38,16 @@ export default function Home() {
         <Campaign />
       </section>
       <section aria-label="Supported social networks" className={s.networks}>
-        {networks.map((name) => (
-          <span key={name}>
+        {featuredNetworks.map(({ identifier, name }) => (
+          <span key={identifier}>
             <Image
-              src={'/icons/platforms/' + name.toLowerCase() + '.png'}
-              width={25}
-              height={25}
+              src={
+                identifier === 'youtube'
+                  ? '/icons/platforms/youtube.svg'
+                  : `/icons/platforms/${identifier}.png`
+              }
+              width={identifier === 'youtube' ? 30 : 25}
+              height={identifier === 'youtube' ? 21 : 25}
               alt=""
               unoptimized
             />
@@ -142,7 +137,7 @@ export default function Home() {
           ],
           [
             'What counts as a channel?',
-            'Each connected account or page counts separately. An Instagram account and two Facebook pages use three channels.',
+            'Each connected account or page counts separately. An Instagram account and two LinkedIn pages use three channels.',
           ],
           [
             'Can my team work in the same calendar?',

@@ -4,27 +4,35 @@ import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
 import Link from 'next/link';
 
-export const MenuItem: FC<{ label: string; icon: ReactNode; path: string; onClick?: () => void }> = ({
-  label,
-  icon,
-  path,
-  onClick,
-}) => {
+export const MenuItem: FC<{
+  label: string;
+  icon: ReactNode;
+  path: string;
+  onClick?: () => void;
+}> = ({ label, icon, path, onClick }) => {
   const currentPath = usePathname();
-  const isActive = currentPath.indexOf(path) === 0;
+  const isActive = currentPath === path || currentPath.startsWith(path + '/');
 
   const className = clsx(
-    'group w-full min-w-0 minCustom:h-[54px] custom:h-[44px] minCustom:py-[8px] custom:py-[4px] px-0 minCustom:gap-[4px] custom:gap-[2px] flex flex-col font-[600] items-center justify-center rounded-[12px] hover:text-textItemFocused hover:bg-boxFocused transition-colors',
-    isActive ? 'text-textItemFocused bg-boxFocused' : 'text-textItemBlur'
+    'group flex w-full min-w-0 shrink-0 flex-col items-center justify-center gap-[5px] h-[56px] minCustom:h-[62px] rounded-[12px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-btnPrimary',
+    isActive
+      ? 'text-textItemFocused bg-boxFocused'
+      : 'text-textItemBlur hover:text-newTextColor'
   );
 
   const inner = (
     <>
-      <div className="custom:scale-90 transition-transform">{icon}</div>
-      {/* one line, a long label (a translation) ends with … rather than
-          widening the menu, the full name is in the title. shrink-0: the
-          truncate overflow would otherwise let flex squash it on short screens */}
-      <div className="w-full shrink-0 truncate custom:text-[9px] minCustom:text-[10px] leading-[1.1] text-center">
+      <span
+        aria-hidden="true"
+        className={clsx(
+          'flex h-[24px] w-[24px] items-center justify-center [&>svg]:h-[22px] [&>svg]:w-[22px] motion-safe:transition-transform motion-safe:group-hover:-translate-y-[2px]',
+          !isActive && 'text-[#00D9AB]'
+        )}
+      >
+        {icon}
+      </span>
+      {/* Keep long translations within the rail. The title holds the full label. */}
+      <div className="w-full shrink-0 truncate text-[11px] leading-[14px] text-center">
         {label}
       </div>
     </>
@@ -42,8 +50,9 @@ export const MenuItem: FC<{ label: string; icon: ReactNode; path: string; onClic
     <Link
       prefetch={true}
       href={path}
+      aria-current={isActive ? 'page' : undefined}
       title={label}
-      {...path.indexOf('http') === 0 && { target: '_blank' }}
+      {...(path.indexOf('http') === 0 && { target: '_blank' })}
       className={className}
     >
       {inner}

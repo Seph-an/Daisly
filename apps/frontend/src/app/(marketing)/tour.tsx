@@ -54,7 +54,7 @@ export function Tour() {
           </div>
           <div className={s.stage} key={chapter}>
             {chapter === 0 &&
-              ['instagram', 'linkedin', 'facebook'].map((name) => (
+              ['instagram', 'linkedin', 'pinterest'].map((name) => (
                 <div className={s.account} key={name}>
                   <Image
                     src={'/icons/platforms/' + name + '.png'}
@@ -67,7 +67,7 @@ export function Tour() {
                     ? 'LinkedIn'
                     : name === 'instagram'
                       ? 'Instagram'
-                      : 'Facebook'}
+                      : 'Pinterest'}
                   <span>✓ Connected</span>
                 </div>
               ))}

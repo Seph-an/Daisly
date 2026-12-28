@@ -482,7 +482,6 @@ export const LaunchesComponent = () => {
   const [reload, setReload] = useState(false);
   const [collapseMenu, setCollapseMenu] = useCookie('collapseMenu', '0');
   const [channelsOpen, setChannelsOpen] = useState(false);
-  const [mode] = useCookie('mode', 'light');
   const { isLoading, data: integrations, mutate } = useIntegrationList();
 
   const totalNonDisabledChannels = useMemo(() => {
@@ -734,15 +733,28 @@ export const LaunchesComponent = () => {
                 (collapseMenu === '0' || channelsOpen) && (
                   <div className="flex-1 max-h-[500px] justify-center items-center flex">
                     <div className="flex flex-col gap-[12px] text-center">
-                      <img
-                        src={
-                          mode === 'dark'
-                            ? '/no-channels.svg'
-                            : '/no-channels-colors.svg'
-                        }
-                        alt="No channels"
-                        className="mx-auto min-w-[100%]"
-                      />
+                      <div
+                        aria-hidden="true"
+                        className="flex items-center justify-center py-[24px]"
+                      >
+                        {['tiktok', 'instagram', 'linkedin'].map((identifier, index) => (
+                          <div
+                            key={identifier}
+                            className={clsx(
+                              'flex items-center justify-center bg-newBgColorInner rounded-[18px] border border-newTableBorder shadow-sm',
+                              index === 1
+                                ? 'relative z-[1] w-[64px] h-[64px] -mx-[6px] -translate-y-[8px]'
+                                : 'w-[52px] h-[52px] first:-rotate-12 last:rotate-12'
+                            )}
+                          >
+                            <PlatformIcon
+                              identifier={identifier}
+                              size={index === 1 ? 36 : 28}
+                              iconClassName="rounded-[8px]"
+                            />
+                          </div>
+                        ))}
+                      </div>
                       <div className="font-[600] text-[20px]">
                         {t('no_channels', 'No channels yet')}
                       </div>
