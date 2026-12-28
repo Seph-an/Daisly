@@ -161,13 +161,24 @@ const LoadMessages: FC<{ id: string }> = ({ id }) => {
 
 const Message: FC<UserMessageProps> = (props) => {
   const convertContentToImagesAndVideo = useMemo(() => {
-    const content = props.message?.content || '';
-    const text =
-      typeof content === 'string'
-        ? content
-        : content.map((p) => (p.type === 'text' ? p.text : '')).join('');
+    const content: unknown = props.message?.content;
+    const text = Array.isArray(content)
+      ? content
+          .map((part) =>
+            part?.type === 'text' && typeof part.text === 'string' ? part.text : ''
+          )
+          .join('')
+      : typeof content === 'string'
+      ? content
+      : '';
 
+    // Escape the message before adding markup for the media lines.
     return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
       .replace(/Video: (http.*mp4\n)/g, (match, p1) => {
         return `<video controls class="h-[150px] w-[150px] rounded-[8px] mb-[10px]"><source src="${p1.trim()}" type="video/mp4">Your browser does not support the video tag.</video>`;
       })

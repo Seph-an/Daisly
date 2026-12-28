@@ -232,7 +232,7 @@ describe('BlueskyProvider.getAgent', () => {
   it('turns a rejected login into a refresh-token failure, not a prep retry', async () => {
     // finalizePost rethrows RefreshToken explicitly so the workflow runs the
     // reconnect flow instead of burning its retry budget.
-    login.mockRejectedValue(new Error('Invalid identifier or password'));
+    login.mockRejectedValue(httpError(401));
 
     await expect(
       provider.finalizePost('token', armed(), integration)
