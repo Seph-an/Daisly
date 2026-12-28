@@ -138,14 +138,14 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                       <div
                         id="left-menu"
                         className={clsx(
-                          'w-[72px] flex flex-col overflow-y-auto [scrollbar-width:none] mobile:static mobile:h-auto mobile:min-h-full mobile:mx-auto',
+                          'w-[72px] flex flex-col overflow-y-auto [scrollbar-width:none] mobile:static mobile:!h-[100dvh] mobile:mx-auto',
                           user?.admin
                             ? 'sticky top-[12px] mx-auto h-[calc(100vh-100px)] flex-none'
                             : 'fixed h-[calc(100dvh-24px)] start-[20px] top-[12px]'
                         )}
                       >
-                        <Logo className="mx-auto mt-[10px] mb-[20px] custom:mb-[12px] shrink-0" />
-                        <nav className="blurMe flex flex-col grow gap-[20px] pb-[12px] mobile:pb-[max(12px,env(safe-area-inset-bottom))]">
+                        <Logo className="mx-auto mt-[10px] shrink-0" />
+                        <nav className="blurMe flex flex-1 flex-col pt-[clamp(24px,4dvh,40px)] gap-[clamp(24px,4dvh,40px)] pb-[12px] mobile:pb-[max(12px,env(safe-area-inset-bottom))]">
                           <TopMenu />
                         </nav>
                       </div>
