@@ -54,15 +54,6 @@ export function matchesAccountToken(
 }
 
 export function matchesSession(payload: JwtPayload, user: User) {
-  if (payload.purpose !== undefined)
-    return matchesAccountToken(payload, user, 'session');
-  // Sessions issued before purpose-specific tokens contained the activated user row.
-  return (
-    payload.activated === true &&
-    payload.id === user.id &&
-    payload.email === user.email &&
-    payload.providerName === user.providerName &&
-    typeof payload.iat === 'number' &&
-    payload.iat + lifetime.session > Date.now() / 1000
-  );
+  // An older session has no credential version to compare after a password reset.
+  return matchesAccountToken(payload, user, 'session');
 }

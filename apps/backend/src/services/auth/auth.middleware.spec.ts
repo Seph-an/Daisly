@@ -25,9 +25,7 @@ const buildUser = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as never;
 
-const session = () => AuthService.signJWT({
-  id: 'user-1', email: 'user@postiz.test', activated: true, providerName: 'LOCAL', isSuperAdmin: true,
-});
+const session = () => issueAccountToken(buildUser(), 'session');
 
 const buildOrg = (over: Record<string, unknown> = {}) =>
   ({
@@ -53,6 +51,17 @@ describe('AuthMiddleware', () => {
     userService = mockDeep<UsersService>();
     middleware = new AuthMiddleware(organizationService, userService, mockDeep<SubscriptionService>());
     next = vi.fn();
+  });
+
+  it('requires a new login for a signed legacy session with no credential version', async () => {
+    userService.getUserById.mockResolvedValue(buildUser());
+    organizationService.getOrgsByUserId.mockResolvedValue([buildOrg()]);
+    const auth = AuthService.signJWT({
+      id: 'user-1', email: 'user@postiz.test', activated: true, providerName: 'LOCAL',
+    });
+    await expect(middleware.use(request({ cookies: { auth } }), response(), next))
+      .rejects.toBeInstanceOf(HttpForbiddenException);
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('rejects recovery and activation links as sessions and expires new sessions on password changes', async () => {
@@ -105,9 +114,7 @@ describe('AuthMiddleware', () => {
   });
 
   it('does not honour an impersonate header for a non-superadmin', async () => {
-    // The privilege-escalation guard. A forged-but-signed token claiming
-    // isSuperAdmin must not grant impersonation, because the flag is read from
-    // the freshly-loaded database user rather than from the token.
+    // Impersonation requires the flag on the freshly loaded account.
     userService.getUserById.mockResolvedValue(buildUser({ isSuperAdmin: false }));
     organizationService.getOrgsByUserId.mockResolvedValue([buildOrg()]);
     const auth = session();

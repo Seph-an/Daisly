@@ -314,14 +314,7 @@ export class AuthService {
       return false;
     const user = await this._userService.getUserById(payload.id);
     if (!user || user.providerName !== Provider.LOCAL) return false;
-    // Allow outstanding 20-minute links issued before the token format changed.
-    const legacy =
-      payload.purpose === undefined &&
-      typeof payload.expires === 'string' &&
-      dayjs(payload.expires).isAfter(dayjs()) &&
-      typeof payload.iat === 'number' &&
-      payload.iat + 1200 > Date.now() / 1000;
-    if (!legacy && !matchesAccountToken(payload, user, 'password-reset'))
+    if (!matchesAccountToken(payload, user, 'password-reset'))
       return false;
     return this._userService.updatePassword(
       user.id,
@@ -346,11 +339,7 @@ export class AuthService {
       return false;
     const user = await this._userService.getUserByEmail(payload.email);
     if (!user || user.activated || user.id !== payload.id) return false;
-    if (
-      payload.purpose !== undefined &&
-      !matchesAccountToken(payload, user, 'activation')
-    )
-      return false;
+    if (!matchesAccountToken(payload, user, 'activation')) return false;
     const activated = await this._userService.activateUser(user.id);
     if (activated) {
       this._track('register', user.email, tracking).catch((err) => {

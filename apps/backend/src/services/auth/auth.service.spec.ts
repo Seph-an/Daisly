@@ -476,6 +476,7 @@ describe('AuthService password reset', () => {
     userService.getUserById.mockResolvedValue(user);
     for (const token of [
       AuthChecker.signJWT({ id: 'u1', expires: '2020-01-01 00:00:00' }),
+      AuthChecker.signJWT({ id: 'u1', expires: '2099-01-01 00:00:00' }),
       issueAccountToken(user as never, 'session'),
       'invalid',
     ]) {
@@ -498,14 +499,19 @@ describe('AuthService password reset', () => {
 });
 
 describe('AuthService.activate', () => {
-  it('activates the account and returns a fresh token', async () => {
+  it('rejects a legacy activation link with no credential version', async () => {
     const { service, userService } = build();
     userService.getUserByEmail.mockResolvedValue(activeUser({ activated: false }));
-    const code = AuthChecker.signJWT({
-      id: 'u1',
-      email: 'a@b.c',
-      activated: false,
-    });
+    const code = AuthChecker.signJWT({ id: 'u1', email: 'a@b.c', activated: false });
+    await expect(service.activate(code, 'visitor-1')).resolves.toBe(false);
+    expect(userService.activateUser).not.toHaveBeenCalled();
+  });
+
+  it('activates the account and returns a fresh token', async () => {
+    const { service, userService } = build();
+    const pending = activeUser({ activated: false });
+    userService.getUserByEmail.mockResolvedValue(pending);
+    const code = issueAccountToken(pending as never, 'activation');
 
     const jwt = await service.activate(code, 'visitor-1');
 

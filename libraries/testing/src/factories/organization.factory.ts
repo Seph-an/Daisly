@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Integration, Organization, User } from '@prisma/client';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
+import { issueAccountToken } from '@gitroom/backend/services/auth/account-token';
 import { testPrisma } from '../prisma/test.database';
 
 export const TEST_PASSWORD = 'E2ePassw0rd!';
@@ -68,7 +69,7 @@ export async function createOrgWithUser(
     user,
     organization,
     membershipId: membership.id,
-    token: AuthService.signJWT({ id: user.id, email: user.email, activated: user.activated, providerName: user.providerName }),
+    token: issueAccountToken(user, 'session'),
   };
 }
 

@@ -8,6 +8,8 @@ import {
   NestModule,
 } from '@nestjs/common';
 import request from 'supertest';
+import { AuthService } from '@gitroom/helpers/auth/auth.service';
+import { issueAccountToken } from '@gitroom/backend/services/auth/account-token';
 import { DatabaseModule } from '@gitroom/nestjs-libraries/database/prisma/database.module';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
@@ -105,6 +107,25 @@ describe('AuthMiddleware (integration)', () => {
       .expect(200);
 
     expect(response.body.userId).toBe(user.id);
+  });
+
+  it('clears legacy sessions and rejects pre-reset sessions without locking out a fresh login', async () => {
+    const { user, token } = await createOrgWithUser();
+    const legacy = AuthService.signJWT({
+      id: user.id, email: user.email, activated: true, providerName: user.providerName,
+    });
+    const whoami = (value: string) =>
+      request(app.getHttpServer()).get('/whoami').set('Cookie', [`auth=${value}`]);
+    const rejected = await whoami(legacy).expect(401);
+    expect(cookieHeader(rejected)).toContain('auth=;');
+    await whoami(token).expect(200);
+    const changed = await testPrisma().user.update({
+      where: { id: user.id },
+      data: { password: AuthService.hashPassword('different-test-password') },
+    });
+    await whoami(token).expect(401);
+    await whoami(legacy).expect(401);
+    await whoami(issueAccountToken(changed, 'session')).expect(200);
   });
 
   it('rejects a signed token for a user that is not activated', async () => {
