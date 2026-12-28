@@ -145,7 +145,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                         )}
                       >
                         <Logo className="mx-auto mt-[10px] shrink-0" />
-                        <nav className="blurMe flex flex-1 flex-col pt-[clamp(24px,4dvh,40px)] gap-[clamp(24px,4dvh,40px)] pb-[12px] mobile:pb-[max(12px,env(safe-area-inset-bottom))]">
+                        <nav className="blurMe flex flex-1 flex-col pt-[clamp(24px,4dvh,40px)] pb-[12px] mobile:pb-[max(12px,env(safe-area-inset-bottom))]">
                           <TopMenu />
                         </nav>
                       </div>

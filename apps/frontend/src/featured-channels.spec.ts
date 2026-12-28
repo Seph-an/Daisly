@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { featuredChannels, featuredNetworks } from './featured-channels';
 
 describe('Daisly channel discovery', () => {
-  it('features ten networks and keeps all supported account choices together', () => {
+  it('features eleven networks and keeps all supported account choices together', () => {
     const ids = [
       'youtube',
       'x',
       'tiktok',
       'tiktok-business',
+      'facebook',
       'pinterest',
       'instagram',
       'instagram-standalone',
@@ -18,15 +19,16 @@ describe('Daisly channel discovery', () => {
       'twitch',
       'slack',
     ];
-    const available = ['facebook', ...ids, 'other']
-      .reverse()
-      .map((identifier) => ({
-        identifier,
-        name: identifier,
-      }));
+    const available = [...ids, 'other'].reverse().map((identifier) => ({
+      identifier,
+      name: identifier,
+    }));
     const channels = featuredChannels(available);
-    expect(featuredNetworks).toHaveLength(10);
+    expect(featuredNetworks).toHaveLength(11);
     expect(channels.map((channel) => channel.identifier)).toEqual(ids);
+    expect(
+      channels.find((channel) => channel.identifier === 'facebook')?.name
+    ).toBe('Facebook Page');
     expect(new Set(channels.map((channel) => channel.name)).size).toBe(
       ids.length
     );

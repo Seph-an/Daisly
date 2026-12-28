@@ -8,6 +8,7 @@ export const featuredNetworks = [
     name: 'TikTok',
     alternate: { identifier: 'tiktok-business', name: 'TikTok Business' },
   },
+  { identifier: 'facebook', name: 'Facebook', connectionName: 'Facebook Page' },
   { identifier: 'pinterest', name: 'Pinterest' },
   {
     identifier: 'instagram',
