@@ -12,7 +12,13 @@ permissions:
   packages: write
 
 jobs:
+  dependency-security:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/dependency-security.yml
+
   build-containers-common:
+    needs: dependency-security
     # a private copy must not publish the public image
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest

@@ -1,0 +1,38 @@
+name: Dependency security
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, coolify/images]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Scheduled workflows run on the default branch. Also scan the deployed source.
+        ref: ${{ github.event_name == 'schedule' && fromJSON('["main","coolify/images"]') || fromJSON('["current"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref == 'current' && github.sha || matrix.ref }}
+          persist-credentials: false
+      - name: Install verified Trivy binary
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o trivy.tar.gz
+          echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz' | sha256sum --check
+          tar -xzf trivy.tar.gz trivy
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Scan lockfile including development dependencies
+        run: bash tools/security/scan.sh
