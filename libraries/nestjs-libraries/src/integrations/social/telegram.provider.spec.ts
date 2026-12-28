@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// telegram.provider.ts reads all three at module load, so they must be set
-// before the import below rather than in a beforeEach.
+// Storage settings are read when the provider module loads.
 vi.hoisted(() => {
   process.env.TELEGRAM_TOKEN = 'test-bot-token';
   process.env.FRONTEND_URL = 'http://localhost:5000';
+  process.env.UPLOAD_DIRECTORY = '/uploads';
   process.env.STORAGE_PROVIDER = 'local';
 });
 
 const bot = vi.hoisted(() => ({
   getChat: vi.fn(),
-  getFileLink: vi.fn(),
+  getFile: vi.fn(),
   getUpdates: vi.fn(),
   getMe: vi.fn(),
   getChatMember: vi.fn(),
@@ -22,8 +22,17 @@ const bot = vi.hoisted(() => ({
   sendMediaGroup: vi.fn(),
 }));
 
-vi.mock('node-telegram-bot-api', () => ({
-  default: class TelegramBot {
+vi.mock('@gitroom/nestjs-libraries/redis/redis.service', () => ({
+  ioRedis: {
+    get: vi.fn(async () => 'paired-chat'),
+    del: vi.fn(),
+    set: vi.fn(),
+  },
+}));
+
+vi.mock('node-telegram-bot-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node-telegram-bot-api')>()),
+  Api: class {
     constructor() {
       return bot;
     }
@@ -49,7 +58,10 @@ beforeEach(() => {
   bot.sendPhoto.mockResolvedValue({ message_id: 12 });
   bot.sendVideo.mockResolvedValue({ message_id: 13 });
   bot.sendDocument.mockResolvedValue({ message_id: 14 });
-  bot.sendMediaGroup.mockResolvedValue([{ message_id: 15 }, { message_id: 16 }]);
+  bot.sendMediaGroup.mockResolvedValue([
+    { message_id: 15 },
+    { message_id: 16 },
+  ]);
 });
 
 describe('TelegramProvider identity', () => {
@@ -66,10 +78,10 @@ describe('TelegramProvider identity', () => {
     });
   });
 
-  it('uses the same random value as both url and state', async () => {
+  it('includes the pairing word and state in the authorization URL', async () => {
     const { url, state, codeVerifier } = await provider.generateAuthUrl();
 
-    expect(url).toBe(state);
+    expect(url).toBe(`${codeVerifier}||${state}`);
     expect(state).toHaveLength(17);
     expect(codeVerifier).toHaveLength(10);
   });
@@ -79,7 +91,9 @@ describe('TelegramProvider.post text handling', () => {
   it('sends a plain message as HTML and reports the public permalink', async () => {
     const [result] = await provider.post('mychannel', '-1001234', [post()]);
 
-    expect(bot.sendMessage).toHaveBeenCalledWith('-1001234', 'hello', {
+    expect(bot.sendMessage).toHaveBeenCalledWith({
+      chat_id: '-1001234',
+      text: 'hello',
       parse_mode: 'HTML',
     });
     expect(result).toEqual({
@@ -110,7 +124,9 @@ describe('TelegramProvider.post text handling', () => {
   ])('rewrites %s to %s', async (message, expected) => {
     await provider.post('chan', 'token', [post({ message })]);
 
-    expect(bot.sendMessage).toHaveBeenCalledWith('token', expected, {
+    expect(bot.sendMessage).toHaveBeenCalledWith({
+      chat_id: 'token',
+      text: expected,
       parse_mode: 'HTML',
     });
   });
@@ -118,7 +134,9 @@ describe('TelegramProvider.post text handling', () => {
   it('treats a missing message as empty rather than sending "undefined"', async () => {
     await provider.post('chan', 'token', [post({ message: undefined })]);
 
-    expect(bot.sendMessage).toHaveBeenCalledWith('token', '', {
+    expect(bot.sendMessage).toHaveBeenCalledWith({
+      chat_id: 'token',
+      text: '',
       parse_mode: 'HTML',
     });
   });
@@ -138,20 +156,22 @@ describe('TelegramProvider.post text handling', () => {
 
 describe('TelegramProvider.post media routing', () => {
   it.each([
-    ['photo.jpg', 'sendPhoto', 'image/jpeg', 12],
-    ['clip.mp4', 'sendVideo', 'video/mp4', 13],
-    ['doc.pdf', 'sendDocument', 'application/pdf', 14],
-  ])('routes %s through %s', async (name, method, contentType, messageId) => {
+    ['photo.jpg', 'sendPhoto', 'photo', 12],
+    ['clip.mp4', 'sendVideo', 'video', 13],
+    ['doc.pdf', 'sendDocument', 'document', 14],
+  ])('routes %s through %s', async (name, method, field, messageId) => {
     const [result] = await provider.post('chan', 'token', [
       post({ media: [image(`https://cdn.test/${name}`)] }),
     ]);
 
-    expect((bot as never as Record<string, ReturnType<typeof vi.fn>>)[method]).toHaveBeenCalledWith(
-      'token',
-      `https://cdn.test/${name}`,
-      { caption: 'hello', parse_mode: 'HTML' },
-      { filename: name, contentType }
-    );
+    expect(
+      (bot as never as Record<string, ReturnType<typeof vi.fn>>)[method]
+    ).toHaveBeenCalledWith({
+      chat_id: 'token',
+      [field]: `https://cdn.test/${name}`,
+      caption: 'hello',
+      parse_mode: 'HTML',
+    });
     expect(result.postId).toBe(String(messageId));
   });
 
@@ -161,10 +181,10 @@ describe('TelegramProvider.post media routing', () => {
     ]);
 
     expect(bot.sendDocument).toHaveBeenCalledWith(
-      'token',
-      'https://cdn.test/thing.qqq',
-      expect.anything(),
-      { filename: 'thing.qqq', contentType: 'application/octet-stream' }
+      expect.objectContaining({
+        chat_id: 'token',
+        document: 'https://cdn.test/thing.qqq',
+      })
     );
   });
 
@@ -175,12 +195,10 @@ describe('TelegramProvider.post media routing', () => {
       post({ media: [image('http://localhost:5000/uploads/a.jpg')] }),
     ]);
 
-    expect(bot.sendPhoto).toHaveBeenCalledWith(
-      'token',
-      '/uploads/a.jpg',
-      expect.anything(),
-      { filename: 'a.jpg', contentType: 'image/jpeg' }
-    );
+    expect(bot.sendPhoto.mock.calls[0][0].photo.meta).toEqual({
+      filename: 'a.jpg',
+      contentType: 'image/jpeg',
+    });
   });
 
   it('leaves a remote URL alone', async () => {
@@ -189,23 +207,37 @@ describe('TelegramProvider.post media routing', () => {
     ]);
 
     expect(bot.sendPhoto).toHaveBeenCalledWith(
-      'token',
-      'https://cdn.test/a.jpg',
-      expect.anything(),
-      expect.anything()
+      expect.objectContaining({
+        photo: 'https://cdn.test/a.jpg',
+      })
     );
   });
 
   it('sends two or more media as a group with the text as the first caption', async () => {
     const [result] = await provider.post('chan', 'token', [
-      post({ media: [image('https://cdn.test/a.jpg'), image('https://cdn.test/b.jpg')] }),
+      post({
+        media: [
+          image('https://cdn.test/a.jpg'),
+          image('https://cdn.test/b.jpg'),
+        ],
+      }),
     ]);
 
     expect(bot.sendMediaGroup).toHaveBeenCalledTimes(1);
-    const [, group] = bot.sendMediaGroup.mock.calls[0];
+    const [{ media: group }] = bot.sendMediaGroup.mock.calls[0];
     expect(group).toEqual([
-      { type: 'photo', media: 'https://cdn.test/a.jpg', caption: 'hello', parse_mode: 'HTML' },
-      { type: 'photo', media: 'https://cdn.test/b.jpg', caption: undefined, parse_mode: 'HTML' },
+      {
+        type: 'photo',
+        media: 'https://cdn.test/a.jpg',
+        caption: 'hello',
+        parse_mode: 'HTML',
+      },
+      {
+        type: 'photo',
+        media: 'https://cdn.test/b.jpg',
+        caption: undefined,
+        parse_mode: 'HTML',
+      },
     ]);
     expect(result.postId).toBe('15');
   });
@@ -213,19 +245,23 @@ describe('TelegramProvider.post media routing', () => {
   it('chunks into groups of ten and captions only the very first item', async () => {
     // Telegram rejects a media group larger than ten, so eleven images must
     // become two calls - and the caption must not be repeated on the second.
-    const media = Array.from({ length: 11 }, (_, i) => image(`https://cdn.test/${i}.jpg`));
+    const media = Array.from({ length: 11 }, (_, i) =>
+      image(`https://cdn.test/${i}.jpg`)
+    );
 
     const [result] = await provider.post('chan', 'token', [post({ media })]);
 
-    expect(bot.sendMediaGroup).toHaveBeenCalledTimes(2);
-    expect(bot.sendMediaGroup.mock.calls[0][1]).toHaveLength(10);
-    expect(bot.sendMediaGroup.mock.calls[1][1]).toHaveLength(1);
-
-    const captions = bot.sendMediaGroup.mock.calls
-      .flatMap(([, group]) => group as Array<{ caption?: string }>)
-      .map((m) => m.caption);
-    expect(captions.filter((c) => c !== undefined)).toEqual(['hello']);
-    expect(captions[0]).toBe('hello');
+    expect(bot.sendMediaGroup).toHaveBeenCalledTimes(1);
+    const group = bot.sendMediaGroup.mock.calls[0][0].media;
+    expect(group).toHaveLength(10);
+    expect(group[0].caption).toBe('hello');
+    expect(
+      group.slice(1).every((item: { caption?: string }) => !item.caption)
+    ).toBe(true);
+    expect(bot.sendPhoto.mock.calls[0][0]).toMatchObject({
+      photo: 'https://cdn.test/10.jpg',
+      caption: undefined,
+    });
 
     expect(result.postId).toBe('15');
   });
@@ -234,7 +270,9 @@ describe('TelegramProvider.post media routing', () => {
     bot.sendMediaGroup
       .mockResolvedValueOnce([{ message_id: 100 }])
       .mockResolvedValueOnce([{ message_id: 200 }]);
-    const media = Array.from({ length: 11 }, (_, i) => image(`https://cdn.test/${i}.jpg`));
+    const media = Array.from({ length: 12 }, (_, i) =>
+      image(`https://cdn.test/${i}.jpg`)
+    );
 
     const [result] = await provider.post('chan', 'token', [post({ media })]);
 
@@ -254,9 +292,11 @@ describe('TelegramProvider.comment', () => {
       integration
     );
 
-    expect(bot.sendMessage).toHaveBeenCalledWith('token', 'first reply', {
+    expect(bot.sendMessage).toHaveBeenCalledWith({
+      chat_id: 'token',
+      text: 'first reply',
       parse_mode: 'HTML',
-      reply_to_message_id: 11,
+      reply_parameters: { message_id: 11 },
     });
     expect(result).toMatchObject({ id: 'comment-1', postId: '11' });
   });
@@ -272,9 +312,11 @@ describe('TelegramProvider.comment', () => {
     );
 
     expect(bot.sendMessage).toHaveBeenCalledWith(
-      'token',
-      'hello',
-      expect.objectContaining({ reply_to_message_id: 42 })
+      expect.objectContaining({
+        chat_id: 'token',
+        text: 'hello',
+        reply_parameters: { message_id: 42 },
+      })
     );
   });
 
@@ -288,21 +330,33 @@ describe('TelegramProvider.comment', () => {
       integration
     );
 
-    expect(bot.sendPhoto).toHaveBeenCalledWith(
-      'token',
-      'https://cdn.test/a.jpg',
-      { caption: 'hello', parse_mode: 'HTML', reply_to_message_id: 11 },
-      expect.anything()
-    );
+    expect(bot.sendPhoto).toHaveBeenCalledWith({
+      chat_id: 'token',
+      photo: 'https://cdn.test/a.jpg',
+      caption: 'hello',
+      parse_mode: 'HTML',
+      reply_parameters: { message_id: 11 },
+    });
   });
 
   it('only sets reply_to on the first chunk of a multi-group comment', async () => {
-    const media = Array.from({ length: 11 }, (_, i) => image(`https://cdn.test/${i}.jpg`));
+    const media = Array.from({ length: 11 }, (_, i) =>
+      image(`https://cdn.test/${i}.jpg`)
+    );
 
-    await provider.comment('chan', '11', undefined, 'token', [post({ media })], integration);
+    await provider.comment(
+      'chan',
+      '11',
+      undefined,
+      'token',
+      [post({ media })],
+      integration
+    );
 
-    expect(bot.sendMediaGroup.mock.calls[0][2]).toEqual({ reply_to_message_id: 11 });
-    expect(bot.sendMediaGroup.mock.calls[1][2]).toEqual({});
+    expect(bot.sendMediaGroup.mock.calls[0][0].reply_parameters).toEqual({
+      message_id: 11,
+    });
+    expect(bot.sendPhoto.mock.calls[0][0].reply_parameters).toBeUndefined();
   });
 
   it('returns nothing when the reply produced no message id', async () => {
@@ -322,26 +376,40 @@ describe('TelegramProvider.authenticate', () => {
       title: 'My Channel',
       photo: { big_file_id: 'file-1' },
     });
-    bot.getFileLink.mockResolvedValue('https://t.me/photo.jpg');
+    bot.getFile.mockResolvedValue({ file_path: 'photo.jpg' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('photo'))
+    );
 
-    const result = await provider.authenticate({ code: 'mychannel', codeVerifier: 'v' });
+    const result = await provider.authenticate({
+      code: 'mychannel',
+      codeVerifier: 'v',
+    });
 
     expect(result).toMatchObject({
       id: 'mychannel',
       username: 'mychannel',
       accessToken: '-1001234',
       name: 'My Channel',
-      picture: 'https://t.me/photo.jpg',
+      picture: 'data:image/jpeg;base64,cGhvdG8=',
     });
   });
 
   it('falls back to the numeric chat id for a private channel', async () => {
     bot.getChat.mockResolvedValue({ id: -1009876, title: 'Private' });
 
-    const result = await provider.authenticate({ code: '-1009876', codeVerifier: 'v' });
+    const result = await provider.authenticate({
+      code: '-1009876',
+      codeVerifier: 'v',
+    });
 
-    expect(result).toMatchObject({ id: '-1009876', accessToken: '-1009876', picture: '' });
-    expect(bot.getFileLink).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      id: '-1009876',
+      accessToken: '-1009876',
+      picture: '',
+    });
+    expect(bot.getFile).not.toHaveBeenCalled();
   });
 
   it('reports a missing chat instead of throwing', async () => {
@@ -355,7 +423,10 @@ describe('TelegramProvider.authenticate', () => {
   it('issues a token that effectively never expires', async () => {
     bot.getChat.mockResolvedValue({ id: 1, title: 'T' });
 
-    const result = await provider.authenticate({ code: '1', codeVerifier: 'v' });
+    const result = await provider.authenticate({
+      code: '1',
+      codeVerifier: 'v',
+    });
 
     expect((result as { expiresIn: number }).expiresIn).toBeGreaterThan(
       100 * 365 * 24 * 60 * 60
@@ -370,11 +441,17 @@ describe('TelegramProvider.botIsAdmin', () => {
     ['administrator', false, false],
     ['member', true, false],
     ['left', true, false],
-  ])('for status %s with delete=%s returns %s', async (status, canDelete, expected) => {
-    bot.getChatMember.mockResolvedValue({ status, can_delete_messages: canDelete });
+  ])(
+    'for status %s with delete=%s returns %s',
+    async (status, canDelete, expected) => {
+      bot.getChatMember.mockResolvedValue({
+        status,
+        can_delete_messages: canDelete,
+      });
 
-    await expect(provider.botIsAdmin(1, 2)).resolves.toBe(expected);
-  });
+      await expect(provider.botIsAdmin(1, 2)).resolves.toBe(expected);
+    }
+  );
 
   it('treats an API failure as "not an admin"', async () => {
     bot.getChatMember.mockRejectedValue(new Error('forbidden'));
@@ -384,16 +461,26 @@ describe('TelegramProvider.botIsAdmin', () => {
 });
 
 describe('TelegramProvider.getBotId', () => {
-  const connect = (over: Record<string, unknown>) => ({ update_id: 5, ...over });
+  const connect = (over: Record<string, unknown>) => ({
+    update_id: 5,
+    ...over,
+  });
 
   it('finds the chat from a /connect message in a group', async () => {
     bot.getUpdates.mockResolvedValue([
-      connect({ message: { text: '/connect word', chat: { id: 55 }, message_id: 7 } }),
+      connect({
+        message: { text: '/connect word', chat: { id: 55 }, message_id: 7 },
+      }),
     ]);
     bot.getMe.mockResolvedValue({ id: 99 });
-    bot.getChatMember.mockResolvedValue({ status: 'administrator', can_delete_messages: true });
+    bot.getChatMember.mockResolvedValue({
+      status: 'administrator',
+      can_delete_messages: true,
+    });
 
-    await expect(provider.getBotId({ word: 'word' })).resolves.toEqual({ chatId: 55 });
+    await expect(provider.getBotId({ word: 'word' })).resolves.toEqual({
+      chatId: 55,
+    });
     expect(bot.getUpdates).toHaveBeenCalledWith({
       allowed_updates: ['message', 'channel_post'],
     });
@@ -401,12 +488,23 @@ describe('TelegramProvider.getBotId', () => {
 
   it('finds the chat from a /connect channel post', async () => {
     bot.getUpdates.mockResolvedValue([
-      connect({ channel_post: { text: '/connect word', chat: { id: 66 }, message_id: 8 } }),
+      connect({
+        channel_post: {
+          text: '/connect word',
+          chat: { id: 66 },
+          message_id: 8,
+        },
+      }),
     ]);
     bot.getMe.mockResolvedValue({ id: 99 });
-    bot.getChatMember.mockResolvedValue({ status: 'creator', can_delete_messages: true });
+    bot.getChatMember.mockResolvedValue({
+      status: 'creator',
+      can_delete_messages: true,
+    });
 
-    await expect(provider.getBotId({ word: 'word' })).resolves.toEqual({ chatId: 66 });
+    await expect(provider.getBotId({ word: 'word' })).resolves.toEqual({
+      chatId: 66,
+    });
   });
 
   it('passes the offset through so updates are not replayed', async () => {
@@ -421,7 +519,9 @@ describe('TelegramProvider.getBotId', () => {
   });
 
   it('returns the next offset when nothing matched, so polling advances', async () => {
-    bot.getUpdates.mockResolvedValue([connect({ update_id: 41, message: { text: 'hi' } })]);
+    bot.getUpdates.mockResolvedValue([
+      connect({ update_id: 41, message: { text: 'hi' } }),
+    ]);
 
     await expect(provider.getBotId({ word: 'word' })).resolves.toEqual({
       lastChatId: 42,
@@ -436,7 +536,10 @@ describe('TelegramProvider.getBotId', () => {
 
   it('does not match a /connect for a different word', async () => {
     bot.getUpdates.mockResolvedValue([
-      connect({ update_id: 70, message: { text: '/connect other', chat: { id: 55 } } }),
+      connect({
+        update_id: 70,
+        message: { text: '/connect other', chat: { id: 55 } },
+      }),
     ]);
 
     await expect(provider.getBotId({ word: 'word' })).resolves.toEqual({
@@ -447,23 +550,33 @@ describe('TelegramProvider.getBotId', () => {
 
   it('tidies up the connect message when it has permission', async () => {
     bot.getUpdates.mockResolvedValue([
-      connect({ message: { text: '/connect word', chat: { id: 55 }, message_id: 7 } }),
+      connect({
+        message: { text: '/connect word', chat: { id: 55 }, message_id: 7 },
+      }),
     ]);
     bot.getMe.mockResolvedValue({ id: 99 });
-    bot.getChatMember.mockResolvedValue({ status: 'administrator', can_delete_messages: true });
+    bot.getChatMember.mockResolvedValue({
+      status: 'administrator',
+      can_delete_messages: true,
+    });
 
     await provider.getBotId({ word: 'word' });
 
-    expect(bot.deleteMessage).toHaveBeenCalledWith(55, 7);
-    expect(bot.sendMessage).toHaveBeenCalledWith(
-      55,
-      expect.stringContaining('deleted in 10 seconds')
-    );
+    expect(bot.deleteMessage).toHaveBeenCalledWith({
+      chat_id: 55,
+      message_id: 7,
+    });
+    expect(bot.sendMessage).toHaveBeenCalledWith({
+      chat_id: 55,
+      text: expect.stringContaining('deleted in 10 seconds'),
+    });
   });
 
   it('explains itself instead of deleting when it is not an admin', async () => {
     bot.getUpdates.mockResolvedValue([
-      connect({ message: { text: '/connect word', chat: { id: 55 }, message_id: 7 } }),
+      connect({
+        message: { text: '/connect word', chat: { id: 55 }, message_id: 7 },
+      }),
     ]);
     bot.getMe.mockResolvedValue({ id: 99 });
     bot.getChatMember.mockResolvedValue({ status: 'member' });
@@ -471,9 +584,9 @@ describe('TelegramProvider.getBotId', () => {
     await provider.getBotId({ word: 'word' });
 
     expect(bot.deleteMessage).not.toHaveBeenCalled();
-    expect(bot.sendMessage).toHaveBeenCalledWith(
-      55,
-      expect.stringContaining("don't have admin privileges")
-    );
+    expect(bot.sendMessage).toHaveBeenCalledWith({
+      chat_id: 55,
+      text: expect.stringContaining("don't have admin privileges"),
+    });
   });
 });

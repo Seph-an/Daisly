@@ -1,0 +1,32 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      compatible:
+        update-types: [minor, patch]
+        patterns: ['*']
+        exclude-patterns: ['next', 'react', 'react-dom', '@nestjs/*', '@prisma/*', 'prisma']
+  - package-ecosystem: npm
+    directory: /
+    target-branch: coolify/images
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      compatible:
+        update-types: [minor, patch]
+        patterns: ['*']
+        exclude-patterns: ['next', 'react', 'react-dom', '@nestjs/*', '@prisma/*', 'prisma']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: coolify/images
+    schedule:
+      interval: weekly

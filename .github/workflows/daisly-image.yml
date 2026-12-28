@@ -10,7 +10,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dependency-security:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/dependency-security.yml
+
   billing-checks:
+    needs: dependency-security
     runs-on: ubuntu-latest
     timeout-minutes: 12
     services:
@@ -37,12 +43,14 @@ jobs:
           node-version: '22.23.4'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:dependencies
       - run: pnpm exec prisma db push --schema libraries/nestjs-libraries/src/database/prisma/schema.prisma --skip-generate
       - name: Check billing, pricing, access and concurrent payment fulfillment
         run: >-
           pnpm exec vitest run --project unit-node
           libraries/nestjs-libraries/src/database/prisma/subscriptions/daisly-billing.service.spec.ts
           libraries/nestjs-libraries/src/database/prisma/subscriptions/daisly-billing.database.spec.ts
+          libraries/nestjs-libraries/src/integrations/social/telegram.provider.spec.ts
           apps/backend/src/services/auth/auth.middleware.spec.ts
           apps/backend/src/services/auth/permissions/permissions.service.spec.ts
 

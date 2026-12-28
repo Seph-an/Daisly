@@ -443,6 +443,7 @@ describe('OAuthService.validateAuthorizationRequest', () => {
     const { service, oauthRepository } = build();
     oauthRepository.getAppByClientId.mockResolvedValue({
       id: 'app-1',
+      clientId: 'pca_x',
       dynamic: false,
     });
 
@@ -572,7 +573,8 @@ describe('OAuthService.createAuthorizationCode', () => {
 });
 
 describe('OAuthService.exchangeCodeForToken', () => {
-  const confidential = () => ({
+  const confidential = (clientId = 'pca_x') => ({
+    clientId,
     id: 'app-1',
     dynamic: false,
     clientSecret: AuthService.fixedEncryption('pcs_right'),
@@ -736,6 +738,8 @@ describe('OAuthService.exchangeCodeForToken', () => {
       cus: 'cus_1',
       access_token: expect.stringMatching(/^pos_/),
       token_type: 'bearer',
+      refresh_token: result.access_token,
+      expires_in: 10 * 365 * 24 * 60 * 60,
       scope: 'mcp:read mcp:write',
     });
     expect(oauthRepository.exchangeCodeForToken).toHaveBeenCalledWith(
@@ -747,7 +751,8 @@ describe('OAuthService.exchangeCodeForToken', () => {
   it('adds the openid and email scopes only for the openai client', async () => {
     const { service, oauthRepository } = build();
     vi.stubEnv('OPENAI_OAUTH_CLIENT_ID', 'pca_openai');
-    oauthRepository.getAppByClientId.mockResolvedValue(confidential());
+    oauthRepository.getAppByClientId.mockResolvedValueOnce(confidential('pca_openai'))
+      .mockResolvedValueOnce(confidential('pca_other'));
     oauthRepository.findByCode.mockResolvedValue(authFor());
 
     await expect(
