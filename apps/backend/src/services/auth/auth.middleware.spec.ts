@@ -11,6 +11,7 @@ vi.mock('@gitroom/nestjs-libraries/sentry/initialize.sentry', () => ({
   setSentryUserContext: vi.fn(),
 }));
 
+import { issueAccountToken } from './account-token';
 import { AuthMiddleware } from './auth.middleware';
 
 const buildUser = (over: Record<string, unknown> = {}) =>
@@ -18,10 +19,15 @@ const buildUser = (over: Record<string, unknown> = {}) =>
     id: 'user-1',
     email: 'user@postiz.test',
     password: 'hashed-password',
+    providerName: 'LOCAL',
     activated: true,
     isSuperAdmin: false,
     ...over,
   }) as never;
+
+const session = () => AuthService.signJWT({
+  id: 'user-1', email: 'user@postiz.test', activated: true, providerName: 'LOCAL', isSuperAdmin: true,
+});
 
 const buildOrg = (over: Record<string, unknown> = {}) =>
   ({
@@ -39,7 +45,7 @@ describe('AuthMiddleware', () => {
   let next: NextFunction;
 
   const request = (over: Record<string, unknown> = {}) =>
-    ({ headers: {}, cookies: {}, ...over }) as unknown as Request;
+    ({ method: 'GET', headers: {}, cookies: {}, ...over }) as unknown as Request;
   const response = () => ({ cookie: vi.fn(), header: vi.fn(), status: vi.fn().mockReturnValue({ send: vi.fn() }) }) as unknown as Response;
 
   beforeEach(() => {
@@ -47,6 +53,17 @@ describe('AuthMiddleware', () => {
     userService = mockDeep<UsersService>();
     middleware = new AuthMiddleware(organizationService, userService, mockDeep<SubscriptionService>());
     next = vi.fn();
+  });
+
+  it('rejects recovery and activation links as sessions and expires new sessions on password changes', async () => {
+    const user = buildUser();
+    for (const purpose of ['password-reset', 'activation', 'session'] as const) {
+      userService.getUserById.mockResolvedValue(purpose === 'session' ? buildUser({ password: 'changed' }) : user);
+      const auth = issueAccountToken(user, purpose);
+      await expect(middleware.use(request({ headers: { auth } }), response(), next))
+        .rejects.toBeInstanceOf(HttpForbiddenException);
+    }
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('rejects a request with no auth header and no auth cookie', async () => {
@@ -69,7 +86,7 @@ describe('AuthMiddleware', () => {
     // The token body is never trusted: a validly signed token for a deleted
     // user must not authenticate.
     userService.getUserById.mockResolvedValue(null as never);
-    const auth = AuthService.signJWT({ id: 'user-1', activated: true });
+    const auth = session();
 
     await expect(
       middleware.use(request({ headers: { auth } }), response(), next)
@@ -80,7 +97,7 @@ describe('AuthMiddleware', () => {
 
   it('rejects a user the database says is not activated, whatever the token claims', async () => {
     userService.getUserById.mockResolvedValue(buildUser({ activated: false }));
-    const auth = AuthService.signJWT({ id: 'user-1', activated: true });
+    const auth = session();
 
     await expect(
       middleware.use(request({ headers: { auth } }), response(), next)
@@ -93,7 +110,7 @@ describe('AuthMiddleware', () => {
     // the freshly-loaded database user rather than from the token.
     userService.getUserById.mockResolvedValue(buildUser({ isSuperAdmin: false }));
     organizationService.getOrgsByUserId.mockResolvedValue([buildOrg()]);
-    const auth = AuthService.signJWT({ id: 'user-1', isSuperAdmin: true });
+    const auth = session();
 
     const req = request({ headers: { auth, impersonate: 'victim-user' } });
     await middleware.use(req, response(), next);
@@ -114,7 +131,7 @@ describe('AuthMiddleware', () => {
         ],
       }),
     } as never);
-    const auth = AuthService.signJWT({ id: 'user-1' });
+    const auth = session();
 
     const req = request({ headers: { auth, impersonate: 'target' } });
     await middleware.use(req, response(), next);
@@ -137,7 +154,7 @@ describe('AuthMiddleware', () => {
       buildOrg({ id: 'org-1' }),
       buildOrg({ id: 'org-2' }),
     ]);
-    const auth = AuthService.signJWT({ id: 'user-1' });
+    const auth = session();
 
     const req = request({ headers: { auth, showorg: 'org-2' } });
     await middleware.use(req, response(), next);
@@ -151,7 +168,7 @@ describe('AuthMiddleware', () => {
       buildOrg({ id: 'org-1' }),
       buildOrg({ id: 'org-2' }),
     ]);
-    const auth = AuthService.signJWT({ id: 'user-1' });
+    const auth = session();
 
     const req = request({ headers: { auth, showorg: 'org-does-not-exist' } });
     const res = response();
@@ -166,7 +183,7 @@ describe('AuthMiddleware', () => {
       buildOrg({ id: 'disabled-org', users: [{ userId: 'user-1', disabled: true }] }),
       buildOrg({ id: 'active-org' }),
     ]);
-    const auth = AuthService.signJWT({ id: 'user-1' });
+    const auth = session();
 
     const req = request({ headers: { auth } });
     await middleware.use(req, response(), next);
@@ -179,7 +196,7 @@ describe('AuthMiddleware', () => {
     organizationService.getOrgsByUserId.mockResolvedValue([
       buildOrg({ apiKey: null }),
     ]);
-    const auth = AuthService.signJWT({ id: 'user-1' });
+    const auth = session();
 
     await middleware.use(request({ headers: { auth } }), response(), next);
     expect(organizationService.updateApiKey).toHaveBeenCalledExactlyOnceWith('org-1');
@@ -194,7 +211,7 @@ describe('AuthMiddleware', () => {
   it('never exposes the password hash on the request', async () => {
     userService.getUserById.mockResolvedValue(buildUser());
     organizationService.getOrgsByUserId.mockResolvedValue([buildOrg()]);
-    const auth = AuthService.signJWT({ id: 'user-1' });
+    const auth = session();
 
     const req = request({ headers: { auth } });
     await middleware.use(req, response(), next);
@@ -207,7 +224,7 @@ describe('AuthMiddleware', () => {
   it('accepts the token from a cookie as well as a header', async () => {
     userService.getUserById.mockResolvedValue(buildUser());
     organizationService.getOrgsByUserId.mockResolvedValue([buildOrg()]);
-    const auth = AuthService.signJWT({ id: 'user-1' });
+    const auth = session();
 
     await middleware.use(request({ cookies: { auth } }), response(), next);
 
@@ -222,7 +239,7 @@ describe('AuthMiddleware', () => {
     // the reason is accidental. See the linked issue before "fixing" this.
     userService.getUserById.mockResolvedValue(buildUser());
     organizationService.getOrgsByUserId.mockResolvedValue([]);
-    const auth = AuthService.signJWT({ id: 'user-1' });
+    const auth = session();
 
     await expect(
       middleware.use(request({ headers: { auth } }), response(), next)

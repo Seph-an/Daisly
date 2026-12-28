@@ -68,9 +68,7 @@ export async function createOrgWithUser(
     user,
     organization,
     membershipId: membership.id,
-    // AuthMiddleware reads only `id` from the token body and re-resolves the
-    // rest from the database, so this is all a valid session needs.
-    token: AuthService.signJWT({ id: user.id, email: user.email }),
+    token: AuthService.signJWT({ id: user.id, email: user.email, activated: user.activated, providerName: user.providerName }),
   };
 }
 

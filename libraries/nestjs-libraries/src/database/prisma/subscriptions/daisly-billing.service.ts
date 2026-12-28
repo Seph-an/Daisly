@@ -156,7 +156,11 @@ export class DaislyBillingService implements OnModuleInit {
     return result.data;
   }
 
-  async status(orgId: string, detectedRegion: BillingRegion = 'GLOBAL') {
+  async status(
+    orgId: string,
+    detectedRegion: BillingRegion = 'GLOBAL',
+    includePayments = true
+  ) {
     const org = await this.db.organization.findFirst({
       where: { id: orgId, deletedAt: null },
       include: { subscription: true },
@@ -181,7 +185,7 @@ export class DaislyBillingService implements OnModuleInit {
       mode: daislyPaymentMode(),
       trialDays: DAISLY_TRIAL_DAYS,
       name: org.name,
-      payments: await this.db.daislyPayment.findMany({
+      payments: !includePayments ? [] : await this.db.daislyPayment.findMany({
         where: { organizationId: orgId, mode: daislyPaymentMode() },
         orderBy: { createdAt: 'desc' },
         take: 50,

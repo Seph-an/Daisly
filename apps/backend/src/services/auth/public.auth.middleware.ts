@@ -25,6 +25,8 @@ export class PublicAuthMiddleware implements NestMiddleware {
   }
 
   async use(req: Request, res: Response, next: NextFunction) {
+    res.header('Cache-Control', 'private, no-store');
+    res.header('X-Content-Type-Options', 'nosniff');
     const auth = (
       ((req.headers.authorization || req.headers.Authorization) as string) || ''
     ).replace(/^Bearer\s+/i, '');

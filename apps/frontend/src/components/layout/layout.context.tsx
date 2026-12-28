@@ -69,6 +69,10 @@ function LayoutContextInner(params: { children: ReactNode }) {
         window.location.href = '/';
         return true;
       }
+      if (response.status === 409 && response.headers.get('reload')) {
+        window.location.reload();
+        return false;
+      }
       const reloadOrOnboarding =
         response?.headers?.get('reload') ||
         response?.headers?.get('onboarding');
@@ -152,7 +156,7 @@ function LayoutContextInner(params: { children: ReactNode }) {
     []
   );
   return (
-    <FetchWrapperComponent baseUrl={backendUrl} afterRequest={afterRequest}>
+    <FetchWrapperComponent bindAccount baseUrl={backendUrl} afterRequest={afterRequest}>
       {params?.children || <></>}
     </FetchWrapperComponent>
   );

@@ -11,7 +11,7 @@ import { Provider } from '@prisma/client';
 export class LoginUserDto {
   @IsString()
   @IsDefined()
-  @ValidateIf((o) => !o.providerToken)
+  @ValidateIf((o) => o.provider === 'LOCAL' || !o.providerToken)
   @MinLength(3)
   password: string;
 

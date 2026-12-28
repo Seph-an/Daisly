@@ -8,7 +8,7 @@ import { AdminAddTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/a
 import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import dayjs from 'dayjs';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import { Organization, ShortLinkPreference, User } from '@prisma/client';
 import { AutopostService } from '@gitroom/nestjs-libraries/database/prisma/autopost/autopost.service';
 
@@ -110,12 +110,12 @@ export class OrganizationService {
 
   async inviteTeamMember(org: Organization, user: User, body: AddTeamMemberDto) {
     const timeLimit = dayjs().add(2, 'day').format('YYYY-MM-DD HH:mm:ss');
-    const id = makeId(5);
+    const id = makeSecureId(32);
     // only the invite fields, the body can carry undeclared properties
     const url =
       process.env.FRONTEND_URL +
       `/?org=${AuthService.signJWT({
-        email: body.email,
+        email: body.sendEmail ? body.email : undefined,
         role: body.role,
         orgId: org.id,
         timeLimit,
@@ -175,7 +175,7 @@ export class OrganizationService {
 
     const added = await this._organizationRepository.addUserToOrg(
       user.id,
-      makeId(5),
+      makeSecureId(32),
       org.id,
       body.role as 'USER' | 'ADMIN'
     );

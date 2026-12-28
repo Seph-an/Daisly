@@ -77,6 +77,7 @@ describe('PoliciesGuard (integration)', () => {
 
     expect(response.body).toEqual({
       statusCode: 402,
+      canManageBillingUi: true,
       message: expect.stringContaining('maximum number of channels'),
       url: expect.stringContaining('/billing'),
     });

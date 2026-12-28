@@ -15,7 +15,31 @@ describe('customFetch', () => {
   beforeEach(() => {
     fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
-    document.cookie = '';
+    for (const key of ['auth', 'showorg', 'impersonate', 'otherauth']) {
+      document.cookie = key + '=; Max-Age=0; Path=/';
+    }
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('keeps the active account and workspace pinned to each open tab', async () => {
+    const tab = customFetch({ baseUrl: '', bindAccount: true });
+    fetchMock.mockResolvedValueOnce(Response.json({ id: 'alice', orgId: 'west' }));
+    await tab('/user/self');
+    await tab('/posts', { method: 'POST' });
+    expect(lastCall(fetchMock).headers['x-daisly-context']).toBe('alice:west');
+    await customFetch({ baseUrl: '', bindAccount: true })('/user/self');
+    expect(lastCall(fetchMock).headers['x-daisly-context']).toBeUndefined();
+  });
+
+  it('limits WebView credentials to provider pages and reads exact cookie names', async () => {
+    window.history.replaceState(null, '', '/billing?loggedAuth=webview');
+    document.cookie = 'otherauth=unrelated; Path=/';
+    await customFetch({ baseUrl: '' })('/user/self');
+    expect(lastCall(fetchMock).headers.auth).toBeUndefined();
+    window.history.replaceState(null, '', '/provider/test?loggedAuth=webview');
+    await customFetch({ baseUrl: '' })('/user/self');
+    expect(lastCall(fetchMock).headers.auth).toBe('webview');
+    expect(lastCall(fetchMock).init.credentials).toBe('omit');
   });
 
   it('prefixes the base url', async () => {

@@ -2,7 +2,7 @@ import {
   PrismaRepository,
   PrismaTransaction,
 } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { Provider, Role } from '@prisma/client';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
@@ -210,16 +210,17 @@ export class UsersRepository {
     });
   }
 
-  updatePassword(id: string, password: string) {
-    return this._user.model.user.update({
+  async updatePassword(id: string, password: string, previous: string | null) {
+    const { count } = await this._user.model.user.updateMany({
       where: {
         id,
         providerName: Provider.LOCAL,
+        deletedAt: null,
+        password: previous,
       },
-      data: {
-        password: AuthService.hashPassword(password),
-      },
+      data: { password: AuthService.hashPassword(password) },
     });
+    return count === 1;
   }
 
   changeAudienceSize(userId: string, audience: number) {
@@ -254,25 +255,42 @@ export class UsersRepository {
     return user;
   }
 
-  async changePersonal(userId: string, body: UserDetailDto) {
-    await this._user.model.user.update({
-      where: {
-        id: userId,
-      },
-      data: {
-        name: body.fullname,
-        bio: body.bio,
-        picture: body.picture
-          ? {
-              connect: {
-                id: body.picture.id,
+  async changePersonal(userId: string, orgId: string, body: UserDetailDto) {
+    const pictureId = body.picture?.id;
+    if (body.picture != null && (typeof pictureId !== 'string' || !pictureId)) {
+      throw new BadRequestException('Invalid profile picture');
+    }
+    await this._user.model.user
+      .update({
+        where: {
+          id: userId,
+          deletedAt: null,
+          organizations: { some: { organizationId: orgId, disabled: false } },
+        },
+        data: {
+          name: body.fullname,
+          bio: body.bio,
+          picture: pictureId
+            ? {
+                connect: {
+                  id: pictureId,
+                  deletedAt: null,
+                  OR: [
+                    { organizationId: orgId },
+                    { userPicture: { some: { id: userId } } },
+                  ],
+                },
+              }
+            : {
+                disconnect: true,
               },
-            }
-          : {
-              disconnect: true,
-            },
-      },
-    });
+        },
+      })
+      .catch((error) => {
+        if (error.code === 'P2025')
+          throw new BadRequestException('Invalid profile picture');
+        throw error;
+      });
   }
 
   async getEmailNotifications(userId: string) {

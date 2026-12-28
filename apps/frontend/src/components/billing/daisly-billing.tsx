@@ -204,6 +204,9 @@ export function DaislyBillingBanner() {
 export function DaislyBilling() {
   const fetch = useFetch();
   const user = useUser();
+  const canPay =
+    !user?.impersonate &&
+    (user?.role === 'SUPERADMIN' || user?.role === 'ADMIN');
   const params = useSearchParams();
   const reference = params.get('paystack_reference');
   const { data, error, mutate } = useSWR<Billing>(
@@ -242,8 +245,8 @@ export function DaislyBilling() {
     }
   }
   useEffect(() => {
-    if (reference) void verify();
-  }, [reference]);
+    if (canPay && reference) void verify();
+  }, [reference, canPay]);
   async function checkout() {
     setBusy(true);
     setMessage('');
@@ -286,7 +289,6 @@ export function DaislyBilling() {
         </div>
       </section>
     );
-  const canPay = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN';
   const trial = data.status === 'trial';
   const paid = data.status === 'active';
   return (
@@ -343,7 +345,7 @@ export function DaislyBilling() {
             {canPay && data.enabled && !data.checkoutAvailable && (
               <Notice warning>Checkout is temporarily unavailable.</Notice>
             )}
-            {reference && (
+            {canPay && reference && (
               <button
                 disabled={busy}
                 onClick={() => verify()}
@@ -402,80 +404,82 @@ export function DaislyBilling() {
             {message}
           </div>
         )}
-        <section className={`${styles.card} ${styles.tableCard}`}>
-          <header className={styles.cardHeading}>
-            <div>
-              <h2>Payment history</h2>
-              <p>Track payments and subscription renewals.</p>
-            </div>
-            <IconBox name="receipt" />
-          </header>
-          {data.payments.length === 0 ? (
-            <Empty
-              title="No payments yet"
-              description="Your completed payments and receipts will appear here when you subscribe."
-            />
-          ) : (
-            <div className={styles.tableScroll}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    {[
-                      'Date',
-                      'Reference',
-                      'Amount',
-                      'Status',
-                      'Access through',
-                    ].map((label) => (
-                      <th key={label} scope="col">
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.payments.map((payment) => (
-                    <tr key={payment.reference}>
-                      <td>{date(payment.paidAt || payment.createdAt)}</td>
-                      <td>
-                        <span className={styles.reference}>
-                          {payment.reference}
-                        </span>
-                      </td>
-                      <td className={styles.amount}>
-                        <strong>
-                          {money(payment.amount, payment.currency)}
-                        </strong>
-                        {payment.refundAmount &&
-                        payment.status !== 'refunded' ? (
-                          <small>
-                            Refunded{' '}
-                            {money(payment.refundAmount, payment.currency)}
-                          </small>
-                        ) : null}
-                      </td>
-                      <td>
-                        <Status status={payment.status} />
-                      </td>
-                      <td>
-                        {date(payment.paidThrough)}
-                        {payment.status === 'pending' && (
-                          <button
-                            className={styles.textButton}
-                            disabled={busy}
-                            onClick={() => verify(payment.reference)}
-                          >
-                            Check payment
-                          </button>
-                        )}
-                      </td>
+        {canPay && (
+          <section className={`${styles.card} ${styles.tableCard}`}>
+            <header className={styles.cardHeading}>
+              <div>
+                <h2>Payment history</h2>
+                <p>Track payments and subscription renewals.</p>
+              </div>
+              <IconBox name="receipt" />
+            </header>
+            {data.payments.length === 0 ? (
+              <Empty
+                title="No payments yet"
+                description="Your completed payments and receipts will appear here when you subscribe."
+              />
+            ) : (
+              <div className={styles.tableScroll}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      {[
+                        'Date',
+                        'Reference',
+                        'Amount',
+                        'Status',
+                        'Access through',
+                      ].map((label) => (
+                        <th key={label} scope="col">
+                          {label}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+                  </thead>
+                  <tbody>
+                    {data.payments.map((payment) => (
+                      <tr key={payment.reference}>
+                        <td>{date(payment.paidAt || payment.createdAt)}</td>
+                        <td>
+                          <span className={styles.reference}>
+                            {payment.reference}
+                          </span>
+                        </td>
+                        <td className={styles.amount}>
+                          <strong>
+                            {money(payment.amount, payment.currency)}
+                          </strong>
+                          {payment.refundAmount &&
+                          payment.status !== 'refunded' ? (
+                            <small>
+                              Refunded{' '}
+                              {money(payment.refundAmount, payment.currency)}
+                            </small>
+                          ) : null}
+                        </td>
+                        <td>
+                          <Status status={payment.status} />
+                        </td>
+                        <td>
+                          {date(payment.paidThrough)}
+                          {payment.status === 'pending' && (
+                            <button
+                              className={styles.textButton}
+                              disabled={busy}
+                              onClick={() => verify(payment.reference)}
+                            >
+                              Check payment
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </section>
   );

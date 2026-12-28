@@ -1,12 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { INestApplication } from '@nestjs/common';
+import { ThrottlerModule } from '@nestjs/throttler';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 
 import { DatabaseModule } from '@gitroom/nestjs-libraries/database/prisma/database.module';
 import { AuthController } from '@gitroom/backend/api/routes/auth.controller';
+import { issueAccountToken, matchesSession } from '@gitroom/backend/services/auth/account-token';
 import { AuthService } from '@gitroom/backend/services/auth/auth.service';
 import { AuthProviderManager } from '@gitroom/backend/services/auth/providers/providers.manager';
+import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { AuthService as AuthHelper } from '@gitroom/helpers/auth/auth.service';
 import { createTestApp } from '@gitroom/testing/nest/create.test.app';
@@ -41,16 +44,17 @@ describe('AuthController (integration)', () => {
 
   beforeAll(async () => {
     ({ app } = await createTestApp({
-      imports: [DatabaseModule],
+      imports: [DatabaseModule, ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }])],
       controllers: [AuthController],
       policies: false,
       providers: [
         AuthService,
         AuthProviderManager,
+        { provide: AttributionService, useValue: { lead: async () => {} } },
         // The real mailer needs a configured provider; without one the
         // controller skips the activation branch, which is what a
         // self-hosted install without SMTP does.
-        { provide: EmailService, useValue: { hasProvider: () => false, sendEmail: async () => {} } },
+        { provide: EmailService, useValue: { hasProvider: () => false, sendEmailSync: async () => {} } },
       ],
     }));
   }, 60_000);
@@ -139,6 +143,32 @@ describe('AuthController (integration)', () => {
     expect(
       (AuthHelper.verifyJWT(response.headers['auth']) as { id: string }).id
     ).toBe(org.user.id);
+  });
+
+  it('requires a longer new password and keeps existing passwords usable', async () => {
+    await register({ password: 'short' }).expect(400);
+    const { user } = await createOrgWithUser({ user: { password: AuthHelper.hashPassword('short') } });
+    await request(app.getHttpServer()).post('/auth/login').send({
+      provider: 'LOCAL', email: user.email, password: 'short',
+    }).expect(200);
+  });
+
+  it('accepts a reset link once and invalidates the previously issued session', async () => {
+    const { user } = await createOrgWithUser();
+    const token = issueAccountToken(user, 'password-reset');
+    const login = await request(app.getHttpServer()).post('/auth/login')
+      .send({ provider: 'LOCAL', email: user.email, password: TEST_PASSWORD }).expect(200);
+    const session = AuthHelper.verifyJWT(login.headers.auth);
+    if (typeof session === 'string') throw new Error('Expected session claims');
+    expect(matchesSession(session, user)).toBe(true);
+    const password = 'New-password-for-test';
+    const submit = () => request(app.getHttpServer()).post('/auth/forgot-return')
+      .send({ token, password, repeatPassword: password }).expect(201);
+    const attempts = await Promise.all([submit(), submit()]);
+    expect(attempts.map(result => result.body.reset).sort()).toEqual([false, true]);
+    const updated = await testPrisma().user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(matchesSession(session, updated)).toBe(false);
+    expect(AuthHelper.comparePassword(password, updated.password!)).toBe(true);
   });
 
   it('refuses the wrong password', async () => {

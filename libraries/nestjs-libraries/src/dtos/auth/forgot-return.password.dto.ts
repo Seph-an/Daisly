@@ -3,6 +3,7 @@ import {
   IsIn,
   IsString,
   MinLength,
+  MaxLength,
   ValidateIf,
 } from 'class-validator';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
@@ -10,7 +11,8 @@ import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 export class ForgotReturnPasswordDto {
   @IsString()
   @IsDefined()
-  @MinLength(3)
+  @MinLength(12)
+  @MaxLength(64)
   password: string;
 
   @IsString()

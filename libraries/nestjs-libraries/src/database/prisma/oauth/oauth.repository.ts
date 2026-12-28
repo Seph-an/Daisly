@@ -5,7 +5,7 @@ import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/pris
 export class OAuthRepository {
   constructor(
     private _oauthApp: PrismaRepository<'oAuthApp'>,
-    private _oauthAuth: PrismaRepository<'oAuthAuthorization'>,
+    private _oauthAuth: PrismaRepository<'oAuthAuthorization' | 'userOrganization'>,
     private _oauthSelfHosted: PrismaRepository<'oAuthSelfHostedAuthorization'>
   ) {}
 
@@ -228,11 +228,14 @@ export class OAuthRepository {
     });
   }
 
-  findByAccessToken(encryptedToken: string) {
-    return this._oauthAuth.model.oAuthAuthorization.findFirst({
+  async findByAccessToken(encryptedToken: string) {
+    const authorization = await this._oauthAuth.model.oAuthAuthorization.findFirst({
       where: {
         accessToken: encryptedToken,
         revokedAt: null,
+        oauthApp: { deletedAt: null },
+        organization: { deletedAt: null },
+        user: { deletedAt: null, activated: true },
       },
       include: {
         oauthApp: {
@@ -262,6 +265,13 @@ export class OAuthRepository {
         },
       },
     });
+    if (!authorization) return null;
+    const { userId, organizationId } = authorization;
+    const member = await this._oauthAuth.model.userOrganization.findUnique({
+      where: { userId_organizationId: { userId, organizationId }, disabled: false },
+      select: { id: true },
+    });
+    return member ? authorization : null;
   }
 
   getApprovedApps(userId: string) {

@@ -19,8 +19,7 @@ export async function proxy(request: NextRequest) {
   }
   const authCookie =
     request.cookies.get('auth') ||
-    request.headers.get('auth') ||
-    nextUrl.searchParams.get('loggedAuth');
+    request.headers.get('auth');
   const lng = request.cookies.has(cookieName)
     ? acceptLanguage.get(request.cookies.get(cookieName).value)
     : acceptLanguage.get(
@@ -72,22 +71,24 @@ export async function proxy(request: NextRequest) {
   }
 
   // If the URL is logout, delete the cookie and redirect to login
-  if (nextUrl.href.indexOf('/auth/logout') > -1) {
+  if (nextUrl.pathname === '/auth/logout') {
     const response = NextResponse.redirect(
       new URL('/auth/login', nextUrl.href)
     );
-    response.cookies.set('auth', '', {
-      path: '/',
-      ...(!process.env.NOT_SECURED
-        ? {
-            secure: true,
-            httpOnly: true,
-            sameSite: false,
-          }
-        : {}),
-      maxAge: -1,
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
-    });
+    for (const name of ['auth', 'impersonate', 'showorg']) {
+      response.cookies.set(name, '', {
+        path: '/',
+        ...(!process.env.NOT_SECURED
+          ? {
+              secure: true,
+              httpOnly: true,
+              sameSite: false,
+            }
+          : {}),
+        maxAge: -1,
+        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+      });
+    }
     return response;
   }
 

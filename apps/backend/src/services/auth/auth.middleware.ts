@@ -8,9 +8,36 @@ import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/o
 import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
 import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
 import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
-import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
+import { matchesSession } from './account-token';
 import { setSentryUserContext } from '@gitroom/nestjs-libraries/sentry/initialize.sentry';
-import { logger, errorType, errorMessage } from '@gitroom/nestjs-libraries/sentry/logger';
+import {
+  logger,
+  errorType,
+  errorMessage,
+} from '@gitroom/nestjs-libraries/sentry/logger';
+
+// Explicit auth headers also support native clients and server-side requests.
+function trustedBrowserRequest(req: Request) {
+  if (!req.cookies.auth) return true;
+  const read = ['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+  if (read && !req.headers.origin) return true;
+  const source = req.headers.origin || req.headers.referer;
+  if (!source)
+    return (
+      !!req.headers.auth || req.headers['sec-fetch-site'] === 'same-origin'
+    );
+  try {
+    const origin = new URL(source).origin;
+    return (
+      origin !== 'null' &&
+      [process.env.FRONTEND_URL, process.env.MAIN_URL].some(
+        (url) => url && new URL(url).origin === origin
+      )
+    );
+  } catch {
+    return false;
+  }
+}
 
 export const removeAuth = (res: Response) => {
   res.cookie('auth', '', {
@@ -55,124 +82,117 @@ export class AuthMiddleware implements NestMiddleware {
     private _subscriptionService: SubscriptionService
   ) {}
   async use(req: Request, res: Response, next: NextFunction) {
+    res.header('Cache-Control', 'private, no-store');
+    res.header('X-Content-Type-Options', 'nosniff');
+    if (!trustedBrowserRequest(req)) {
+      res.status(403).send();
+      return;
+    }
     const auth = req.headers.auth || req.cookies.auth;
     if (!auth) {
       throw new HttpForbiddenException();
     }
     try {
-      // Verify the JWT signature only. Never trust authorization-relevant
-      // claims (id, isSuperAdmin, activated) from the token body — always
-      // re-resolve the user from the database using the id.
-      const payload = AuthService.verifyJWT(auth) as User | null;
-      const orgHeader = req.cookies.showorg || req.headers.showorg;
-
-      if (!payload?.id || typeof payload.id !== 'string') {
+      const payload = AuthService.verifyJWT(auth);
+      if (
+        typeof payload !== 'object' ||
+        typeof payload.id !== 'string' ||
+        !payload.id
+      ) {
+        throw new HttpForbiddenException();
+      }
+      const account = await this._userService.getUserById(payload.id);
+      if (
+        !account?.activated ||
+        account.deletedAt ||
+        !matchesSession(payload, account)
+      ) {
         throw new HttpForbiddenException();
       }
 
-      let user = (await this._userService.getUserById(payload.id)) as User | null;
-
-      if (!user) {
-        throw new HttpForbiddenException();
-      }
-
-      if (!user.activated) {
-        throw new HttpForbiddenException();
-      }
-
-      const impersonate = req.cookies.impersonate || req.headers.impersonate;
-      if (user?.isSuperAdmin && impersonate) {
-        const loadImpersonate = await this._organizationService.getUserOrg(
-          impersonate
-        );
-
-        if (loadImpersonate) {
-          if (daislyBillingEnabled(loadImpersonate.organization.id)) {
-            Object.assign(loadImpersonate.organization, { subscription: await this._subscriptionService.getSubscription(loadImpersonate.organization.id) });
-          }
-          user = loadImpersonate.user;
-          user.isSuperAdmin = true;
-          delete user.password;
-
-          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-          // @ts-expect-error
-          req.user = user;
-
-          // @ts-ignore
-          loadImpersonate.organization.users =
-            loadImpersonate.organization.users.filter(
-              (f) => f.userId === user.id
-            );
-          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-          // @ts-expect-error
-          req.org = loadImpersonate.organization;
-
-          setSentryUserContext({
-            userId: user.id,
-            email: user.email,
-            orgId: loadImpersonate.organization.id,
-            paymentId: loadImpersonate.organization.paymentId,
-          });
-
-          logger.info('impersonation_started', {
-            user_id: user.id,
-            user_email: user.email,
-            org_id: loadImpersonate.organization.id,
-            request_path: req.path,
-          });
-          next();
+      const impersonate =
+        account.isSuperAdmin &&
+        (req.cookies.impersonate || req.headers.impersonate);
+      let user: User = account;
+      let org: Awaited<
+        ReturnType<OrganizationService['getOrgsByUserId']>
+      >[number];
+      if (impersonate) {
+        const target = await this._organizationService.getUserOrg(impersonate);
+        if (
+          !target?.user.activated ||
+          target.user.deletedAt ||
+          target.organization.deletedAt
+        ) {
+          refuseStaleSelection(res, 'impersonate');
           return;
         }
+        user = { ...target.user, isSuperAdmin: true };
+        org = target.organization;
+      } else {
+        const selected = req.cookies.showorg || req.headers.showorg;
+        const organizations = (
+          await this._organizationService.getOrgsByUserId(user.id)
+        ).filter(
+          (org) =>
+            !org.deletedAt &&
+            org.users.some(
+              (member) => member.userId === user.id && !member.disabled
+            )
+        );
+        org = selected
+          ? organizations.find((org) => org.id === selected)
+          : organizations.find((org) => org.subscription) || organizations[0];
+        if (!org && selected) {
+          refuseStaleSelection(res, 'showorg');
+          return;
+        }
+        if (!org) throw new HttpForbiddenException();
+      }
 
+      const membership = org.users.find(
+        (member) => member.userId === user.id && !member.disabled
+      );
+      if (!membership) {
         refuseStaleSelection(res, 'impersonate');
         return;
       }
 
-      delete user.password;
-      const organization = (
-        await this._organizationService.getOrgsByUserId(user.id)
-      ).filter((f) => !f.users[0].disabled);
-      const selectedOrg = orgHeader
-        ? organization.find((org) => org.id === orgHeader)
-        : undefined;
-
-      if (orgHeader && !selectedOrg) {
-        refuseStaleSelection(res, 'showorg');
+      // An older tab may still be showing the identity that preceded a cookie change.
+      const expected = req.headers['x-daisly-context'];
+      if (expected !== undefined && expected !== `${user.id}:${org.id}`) {
+        res.header('reload', 'true');
+        res.status(409).send();
         return;
       }
 
-      const setOrg =
-        selectedOrg ||
-        organization.find((org) => org.subscription) ||
-        organization[0];
-
-      if (!setOrg) {
-        throw new HttpForbiddenException();
+      if (daislyBillingEnabled(org.id)) {
+        Object.assign(org, {
+          subscription: await this._subscriptionService.getSubscription(org.id),
+        });
       }
-
-      if (daislyBillingEnabled(setOrg.id)) {
-        const subscription = await this._subscriptionService.getSubscription(setOrg.id);
-        Object.assign(setOrg, { subscription });
+      if (!impersonate && !org.apiKey) {
+        await this._organizationService.updateApiKey(org.id);
       }
-
-      if (!setOrg.apiKey) {
-        await this._organizationService.updateApiKey(setOrg.id);
-      }
-
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-expect-error
-      req.user = user;
-
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-expect-error
-      req.org = setOrg;
-
+      const { password, ...profile } = user;
+      Object.assign(req, {
+        user: profile,
+        org: { ...org, users: [membership] },
+      });
       setSentryUserContext({
         userId: user.id,
         email: user.email,
-        orgId: setOrg.id,
-        paymentId: setOrg.paymentId,
+        orgId: org.id,
+        paymentId: org.paymentId,
       });
+      if (impersonate) {
+        logger.info('impersonation_started', {
+          actor_id: account.id,
+          user_id: user.id,
+          org_id: org.id,
+          request_path: req.path,
+        });
+      }
     } catch (err) {
       logger.warn('auth_rejected', {
         rejected_scope: 'user',

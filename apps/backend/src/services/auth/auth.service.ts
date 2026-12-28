@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { issueAccountToken, matchesAccountToken } from './account-token';
 import { Provider, User } from '@prisma/client';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { LoginUserDto } from '@gitroom/nestjs-libraries/dtos/auth/login.user.dto';
@@ -10,10 +11,21 @@ import dayjs from 'dayjs';
 import { ForgotReturnPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot-return.password.dto';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { NewsletterService } from '@gitroom/nestjs-libraries/newsletter/newsletter.service';
-import { logger, errorType, errorMessage } from '@gitroom/nestjs-libraries/sentry/logger';
+import {
+  logger,
+  errorType,
+  errorMessage,
+} from '@gitroom/nestjs-libraries/sentry/logger';
 import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
+
+type TeamInvite = {
+  orgId: string;
+  role: 'USER' | 'ADMIN';
+  id: string;
+  email?: string;
+};
 
 @Injectable()
 export class AuthService {
@@ -40,7 +52,7 @@ export class AuthService {
     body: CreateOrgUserDto | LoginUserDto,
     ip: string,
     userAgent: string,
-    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string }
+    addToOrg?: boolean | TeamInvite
   ) {
     if (provider === Provider.LOCAL) {
       if (process.env.DISALLOW_PLUS && body.email.includes('+')) {
@@ -69,22 +81,19 @@ export class AuthService {
           .lead(create.users[0].user, body.attribution)
           .catch((err) => {});
 
-        const addedOrg =
-          addToOrg && typeof addToOrg !== 'boolean'
-            ? await this._organizationService.addUserToOrg(
-                create.users[0].user.id,
-                addToOrg.id,
-                addToOrg.orgId,
-                addToOrg.role
-              )
-            : false;
+        const addedOrg = await this.acceptInvite(
+          create.users[0].user,
+          addToOrg
+        );
 
         const obj = { addedOrg, jwt: await this.jwt(create.users[0].user) };
-        await this._emailService.sendEmailSync(
-          body.email,
-          'Activate your account',
-          `Click <a href="${process.env.FRONTEND_URL}/auth/activate/${obj.jwt}">here</a> to activate your account`
-        );
+        if (!create.users[0].user.activated) {
+          await this._emailService.sendEmailSync(
+            body.email,
+            'Activate your account',
+            `Click <a href="${process.env.FRONTEND_URL}/auth/activate/${obj.jwt}">here</a> to activate your account`
+          );
+        }
         return obj;
       }
 
@@ -99,15 +108,7 @@ export class AuthService {
       // unactivated. Activation remains required to actually use it: the throw
       // below (and the auth middleware) keep an unactivated user out until they
       // verify their email.
-      const addedOrg =
-        addToOrg && typeof addToOrg !== 'boolean'
-          ? await this._organizationService.addUserToOrg(
-              user.id,
-              addToOrg.id,
-              addToOrg.orgId,
-              addToOrg.role
-            )
-          : false;
+      const addedOrg = await this.acceptInvite(user, addToOrg);
 
       if (!user.activated) {
         throw new Error('User is not activated');
@@ -123,16 +124,20 @@ export class AuthService {
       userAgent
     );
 
-    const addedOrg =
-      addToOrg && typeof addToOrg !== 'boolean'
-        ? await this._organizationService.addUserToOrg(
-            user.id,
-            addToOrg.id,
-            addToOrg.orgId,
-            addToOrg.role
-          )
-        : false;
+    const addedOrg = await this.acceptInvite(user, addToOrg);
     return { addedOrg, jwt: await this.jwt(user) };
+  }
+
+  async acceptInvite(user: User, invite?: boolean | TeamInvite) {
+    if (!invite || typeof invite === 'boolean') return false;
+    if (invite.email && invite.email.toLowerCase() !== user.email.toLowerCase())
+      return false;
+    return this._organizationService.addUserToOrg(
+      user.id,
+      invite.id,
+      invite.orgId,
+      invite.role
+    );
   }
 
   public getOrgFromCookie(cookie?: string) {
@@ -146,18 +151,14 @@ export class AuthService {
         typeof getOrg.orgId !== 'string' ||
         typeof getOrg.id !== 'string' ||
         !['USER', 'ADMIN'].includes(getOrg.role) ||
+        (getOrg.email != null && typeof getOrg.email !== 'string') ||
         !getOrg.timeLimit ||
-        dayjs(getOrg.timeLimit).isBefore(dayjs())
+        !dayjs(getOrg.timeLimit).isAfter(dayjs())
       ) {
         return false;
       }
 
-      return getOrg as {
-        email: string;
-        role: 'USER' | 'ADMIN';
-        orgId: string;
-        id: string;
-      };
+      return getOrg as TeamInvite;
     } catch (err) {
       logger.warn('auth_rejected', {
         rejected_scope: 'jwt_verify',
@@ -293,10 +294,7 @@ export class AuthService {
       return false;
     }
 
-    const resetValues = AuthChecker.signJWT({
-      id: user.id,
-      expires: dayjs().add(20, 'minutes').format('YYYY-MM-DD HH:mm:ss'),
-    });
+    const resetValues = issueAccountToken(user, 'password-reset');
 
     await this._emailService.sendEmailSync(
       user.email,
@@ -305,31 +303,56 @@ export class AuthService {
     );
   }
 
-  forgotReturn(body: ForgotReturnPasswordDto) {
-    const user = AuthChecker.verifyJWT(body.token) as {
-      id: string;
-      expires: string;
-    };
-    if (typeof user.id !== 'string' || dayjs(user.expires).isBefore(dayjs())) {
+  async forgotReturn(body: ForgotReturnPasswordDto) {
+    let payload;
+    try {
+      payload = AuthChecker.verifyJWT(body.token);
+    } catch {
       return false;
     }
-
-    return this._userService.updatePassword(user.id, body.password);
+    if (typeof payload !== 'object' || typeof payload.id !== 'string')
+      return false;
+    const user = await this._userService.getUserById(payload.id);
+    if (!user || user.providerName !== Provider.LOCAL) return false;
+    // Allow outstanding 20-minute links issued before the token format changed.
+    const legacy =
+      payload.purpose === undefined &&
+      typeof payload.expires === 'string' &&
+      dayjs(payload.expires).isAfter(dayjs()) &&
+      typeof payload.iat === 'number' &&
+      payload.iat + 1200 > Date.now() / 1000;
+    if (!legacy && !matchesAccountToken(payload, user, 'password-reset'))
+      return false;
+    return this._userService.updatePassword(
+      user.id,
+      body.password,
+      user.password
+    );
   }
 
   async activate(code: string, tracking: string) {
-    const user = AuthChecker.verifyJWT(code) as {
-      id: string;
-      activated: boolean;
-      email: string;
-    };
-    if (user.id && !user.activated) {
-      const getUserAgain = await this._userService.getUserByEmail(user.email);
-      if (getUserAgain.activated) {
-        return false;
-      }
-      await this._userService.activateUser(user.id);
-      user.activated = true;
+    let payload;
+    try {
+      payload = AuthChecker.verifyJWT(code);
+    } catch {
+      return false;
+    }
+    if (
+      typeof payload !== 'object' ||
+      payload.activated !== false ||
+      typeof payload.email !== 'string' ||
+      typeof payload.id !== 'string'
+    )
+      return false;
+    const user = await this._userService.getUserByEmail(payload.email);
+    if (!user || user.activated || user.id !== payload.id) return false;
+    if (
+      payload.purpose !== undefined &&
+      !matchesAccountToken(payload, user, 'activation')
+    )
+      return false;
+    const activated = await this._userService.activateUser(user.id);
+    if (activated) {
       this._track('register', user.email, tracking).catch((err) => {
         logger.warn('tracking_call_failed', {
           tracking_event: 'register',
@@ -338,7 +361,7 @@ export class AuthService {
         });
       });
       await NewsletterService.register(user.email);
-      return this.jwt(user as any);
+      return this.jwt(activated);
     }
 
     return false;
@@ -377,7 +400,7 @@ export class AuthService {
     redirectUri?: string,
     state?: string,
     stateCookie?: string,
-    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string }
+    addToOrg?: boolean | TeamInvite
   ) {
     // the mobile app passes redirect_uri and keeps no cookies, the web flow
     // never passes it, so the state nonce is only enforced for the web flow
@@ -403,15 +426,7 @@ export class AuthService {
       // Existing user signing in via OAuth while holding a valid team invite.
       // This path bypasses routeAuth, so join the inviting org here too (OAuth
       // accounts are always activated, so there is no activation gate to clear).
-      const addedOrg =
-        addToOrg && typeof addToOrg !== 'boolean'
-          ? await this._organizationService.addUserToOrg(
-              checkExists.id,
-              addToOrg.id,
-              addToOrg.orgId,
-              addToOrg.role
-            )
-          : false;
+      const addedOrg = await this.acceptInvite(checkExists, addToOrg);
       return { jwt: await this.jwt(checkExists), addedOrg };
     }
 
@@ -419,9 +434,6 @@ export class AuthService {
   }
 
   private async jwt(user: User) {
-    if (user.password) {
-      delete user.password;
-    }
-    return AuthChecker.signJWT(user);
+    return issueAccountToken(user, user.activated ? 'session' : 'activation');
   }
 }

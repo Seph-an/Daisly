@@ -29,21 +29,20 @@ export class DaislyBillingController {
       detectBillingRegion(
         req.headers['x-forwarded-for'],
         req.headers['x-real-ip']
-      )
+      ),
+      this.canManageBilling(org, req)
     );
   }
 
-  private assertOwner(org: Organization, req: Request) {
+  private canManageBilling(org: Organization, req: Request) {
     const membership = (org as Organization & { users: { role: string }[] })
       .users?.[0];
-    if (
-      !membership ||
-      !['ADMIN', 'SUPERADMIN'].includes(membership.role) ||
-      req.cookies.impersonate ||
-      req.headers.impersonate
-    ) {
-      throw new ForbiddenException();
-    }
+    return (
+      !!membership &&
+      ['ADMIN', 'SUPERADMIN'].includes(membership.role) &&
+      !req.cookies.impersonate &&
+      !req.headers.impersonate
+    );
   }
 
   @Post('/checkout')
@@ -53,7 +52,7 @@ export class DaislyBillingController {
     @Req() req: Request,
     @Body() quote: { amount: number; currency: string }
   ) {
-    this.assertOwner(org, req);
+    if (!this.canManageBilling(org, req)) throw new ForbiddenException();
     return this.billing.checkout(
       org.id,
       user.email,
@@ -68,8 +67,10 @@ export class DaislyBillingController {
   @Post('/verify/:reference')
   verify(
     @GetOrgFromRequest() org: Organization,
-    @Param('reference') reference: string
+    @Param('reference') reference: string,
+    @Req() req: Request
   ) {
+    if (!this.canManageBilling(org, req)) throw new ForbiddenException();
     return this.billing.verify(reference, org.id);
   }
 

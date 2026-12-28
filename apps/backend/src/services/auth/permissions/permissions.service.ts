@@ -51,23 +51,24 @@ export class PermissionsService {
       Ability<[AuthorizationActions, Sections]>
     >(Ability as AbilityClass<AppAbility>);
 
-    if (
-      requestedPermission.length === 0 ||
-      !billingEnforced(orgId)
-    ) {
-      for (const [action, section] of requestedPermission) {
+    // Workspace roles apply independently of the subscription plan.
+    const enforcePlan = billingEnforced(orgId);
+    for (const [action, section] of requestedPermission) {
+      if (section === Sections.ADMIN) {
+        if (permission === 'ADMIN' || permission === 'SUPERADMIN') {
+          can(action, section);
+        }
+      } else if (!enforcePlan) {
         can(action, section);
       }
-      return build({
-        detectSubjectType: (item) =>
-          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-          // @ts-ignore
-          item.constructor,
-      });
     }
+    const planPermissions = requestedPermission.filter(
+      ([, section]) => section !== Sections.ADMIN
+    );
+    if (!enforcePlan || !planPermissions.length) return build();
 
     const { subscription, options } = await this.getPackageOptions(orgId);
-    for (const [action, section] of requestedPermission) {
+    for (const [action, section] of planPermissions) {
       // check for the amount of channels
       if (section === Sections.CHANNEL) {
         // Refreshing an existing channel doesn't add a new one, so skip the limit check
@@ -126,14 +127,6 @@ export class PermissionsService {
       }
 
       if (section === Sections.TEAM_MEMBERS && options.team_members) {
-        can(action, section);
-        continue;
-      }
-
-      if (
-        section === Sections.ADMIN &&
-        ['ADMIN', 'SUPERADMIN'].includes(permission)
-      ) {
         can(action, section);
         continue;
       }

@@ -156,16 +156,16 @@ export class UsersService {
     return this._usersRepository.activateUser(id);
   }
 
-  updatePassword(id: string, password: string) {
-    return this._usersRepository.updatePassword(id, password);
+  updatePassword(id: string, password: string, previous: string | null) {
+    return this._usersRepository.updatePassword(id, password, previous);
   }
 
   getPersonal(userId: string) {
     return this._usersRepository.getPersonal(userId);
   }
 
-  changePersonal(userId: string, body: UserDetailDto) {
-    return this._usersRepository.changePersonal(userId, body);
+  changePersonal(userId: string, orgId: string, body: UserDetailDto) {
+    return this._usersRepository.changePersonal(userId, orgId, body);
   }
 
   getEmailNotifications(userId: string) {

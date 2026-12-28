@@ -31,7 +31,13 @@ export class SettingsController {
     [AuthorizationActions.Create, Sections.ADMIN]
   )
   async getTeam(@GetOrgFromRequest() org: Organization) {
-    return this._organizationService.getTeam(org.id);
+    const team = await this._organizationService.getTeam(org.id);
+    return {
+      users: team.users.map(({ role, user }) => ({
+        role,
+        user: { id: user.id, email: user.email },
+      })),
+    };
   }
 
   @Post('/team')

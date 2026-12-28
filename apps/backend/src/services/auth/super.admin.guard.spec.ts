@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SuperAdminGuard } from './super.admin.guard';
 
-const organizations = { hasSuperAdminUser: vi.fn() };
+const organizations = { canUseSuperAdminApi: vi.fn() };
 
 const guard = () => new SuperAdminGuard(organizations as never);
 
@@ -9,7 +9,7 @@ const context = (request: unknown) =>
   ({ switchToHttp: () => ({ getRequest: () => request }) } as never);
 
 beforeEach(() => {
-  organizations.hasSuperAdminUser.mockResolvedValue(false);
+  organizations.canUseSuperAdminApi.mockResolvedValue(false);
 });
 
 /**
@@ -17,22 +17,30 @@ beforeEach(() => {
  * here hands one organization the ability to act as any user.
  */
 describe('SuperAdminGuard', () => {
-  it('admits an organization that has a super admin', async () => {
-    organizations.hasSuperAdminUser.mockResolvedValue(true);
+  it('admits an organization approved for the super admin API', async () => {
+    organizations.canUseSuperAdminApi.mockResolvedValue(true);
 
     await expect(
       guard().canActivate(context({ org: { id: 'org-1' } }))
     ).resolves.toBe(true);
-    expect(organizations.hasSuperAdminUser).toHaveBeenCalledWith('org-1');
+    expect(organizations.canUseSuperAdminApi).toHaveBeenCalledWith('org-1');
   });
 
-  it('rejects an organization without one', async () => {
+  it('rejects an organization without API privileges', async () => {
     await expect(
       guard().canActivate(context({ org: { id: 'org-1' } }))
     ).rejects.toMatchObject({ status: 403 });
   });
 
+  it('checks the API key owner when an organization override is active', async () => {
+    await expect(guard().canActivate(context({
+      authOrgId: 'original', org: { id: 'target' },
+    }))).rejects.toMatchObject({ status: 403 });
+    expect(organizations.canUseSuperAdminApi).toHaveBeenCalledWith('original');
+  });
+
   it.each([
+    ['a delegated OAuth application', { isOAuthApp: true, org: { id: 'org-1' } }],
     ['no org on the request', {}],
     ['a null org', { org: null }],
     ['an undefined org', { org: undefined }],
@@ -40,7 +48,7 @@ describe('SuperAdminGuard', () => {
     await expect(guard().canActivate(context(request))).rejects.toMatchObject({
       status: 403,
     });
-    expect(organizations.hasSuperAdminUser).not.toHaveBeenCalled();
+    expect(organizations.canUseSuperAdminApi).not.toHaveBeenCalled();
   });
 
   it('answers with a bare "Unauthorized", leaking nothing about the org', async () => {
@@ -59,7 +67,7 @@ describe('SuperAdminGuard', () => {
 
   it('denies when the lookup itself fails, rather than admitting', async () => {
     // Fail closed: a database blip must not become an open door.
-    organizations.hasSuperAdminUser.mockRejectedValue(new Error('db down'));
+    organizations.canUseSuperAdminApi.mockRejectedValue(new Error('db down'));
 
     await expect(
       guard().canActivate(context({ org: { id: 'org-1' } }))
@@ -67,10 +75,10 @@ describe('SuperAdminGuard', () => {
   });
 
   it('reads the org off the request, not off any parameter', async () => {
-    organizations.hasSuperAdminUser.mockResolvedValue(true);
+    organizations.canUseSuperAdminApi.mockResolvedValue(true);
 
     await guard().canActivate(context({ org: { id: 'org-42' }, params: { id: 'org-1' } }));
 
-    expect(organizations.hasSuperAdminUser).toHaveBeenCalledWith('org-42');
+    expect(organizations.canUseSuperAdminApi).toHaveBeenCalledWith('org-42');
   });
 });

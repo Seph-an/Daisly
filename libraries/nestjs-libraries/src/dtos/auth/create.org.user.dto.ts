@@ -11,10 +11,10 @@ import { Provider } from '@prisma/client';
 
 export class CreateOrgUserDto {
   @IsString()
-  @MinLength(3)
+  @MinLength(12)
   @MaxLength(64)
   @IsDefined()
-  @ValidateIf((o) => !o.providerToken)
+  @ValidateIf((o) => o.provider === 'LOCAL' || !o.providerToken)
   password: string;
 
   @IsIn([
@@ -36,7 +36,7 @@ export class CreateOrgUserDto {
 
   @IsEmail()
   @IsDefined()
-  @ValidateIf((o) => !o.providerToken)
+  @ValidateIf((o) => o.provider === 'LOCAL' || !o.providerToken)
   email: string;
 
   @IsString()

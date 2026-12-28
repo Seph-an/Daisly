@@ -1,6 +1,7 @@
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { ExecutionContext, Injectable } from '@nestjs/common';
 import { Request } from 'express';
+import { forwardedClientIp } from './forwarded-client-ip';
 
 const isPublicComment = (method: string, url: string) =>
   method === 'POST' && /^\/public\/posts\/[^/]+\/comments/.test(url);
@@ -44,7 +45,11 @@ export class ThrottlerRealIpGuard extends ThrottlerGuard {
   protected override async getTracker(
     req: Record<string, any>
   ): Promise<string> {
-    const forwarded = String(req.headers?.['x-forwarded-for'] || '');
-    return forwarded.split(',')[0].trim() || req.ip;
+    return (
+      forwardedClientIp(
+        req.headers?.['x-forwarded-for'],
+        req.headers?.['x-real-ip']
+      ) || req.ip
+    );
   }
 }

@@ -1,3 +1,6 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
+import { issueAccountToken } from './account-token';
 import { Provider } from '@prisma/client';
 
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
@@ -11,7 +14,8 @@ const mocks = () => ({
   userService: {
     getUserByEmail: vi.fn(async () => null as any),
     getUserByProvider: vi.fn(async () => null as any),
-    activateUser: vi.fn(),
+    getUserById: vi.fn(async () => null as any),
+    activateUser: vi.fn(async () => activeUser()),
     updatePassword: vi.fn(async () => ({ id: 'u1' })),
   },
   organizationService: {
@@ -22,14 +26,9 @@ const mocks = () => ({
     })),
     addUserToOrg: vi.fn(async () => ({ id: 'membership' })),
   },
-  notificationService: {
-    sendEmail: vi.fn(async (_to: string, _subject: string, _html: string) => undefined),
-  },
+  attributionService: { lead: vi.fn(async () => {}) },
   emailService: {
-    sendEmail: vi.fn(
-      async (_to: string, _subject: string, _html: string, _pos: string) =>
-        undefined
-    ),
+    sendEmailSync: vi.fn(async (_to: string, _subject: string, _html: string) => {}),
   },
   providerManager: {
     getProvider: vi.fn(() => provider()),
@@ -48,9 +47,9 @@ const build = (over: Partial<Mocks> = {}) => {
   const service = new AuthService(
     m.userService as never,
     m.organizationService as never,
-    m.notificationService as never,
     m.emailService as never,
-    m.providerManager as never
+    m.providerManager as never,
+    m.attributionService as never
   );
 
   return { service, ...m };
@@ -138,11 +137,10 @@ describe('AuthService.routeAuth local registration', () => {
       'firefox'
     );
     expect(result.jwt).toEqual(expect.any(String));
-    expect(emailService.sendEmail).toHaveBeenCalledWith(
+    expect(emailService.sendEmailSync).toHaveBeenCalledWith(
       'a@b.c',
       'Activate your account',
-      expect.stringContaining(`/auth/activate/${result.jwt}`),
-      'top'
+      expect.stringContaining(`/auth/activate/${result.jwt}`)
     );
   });
 
@@ -194,6 +192,13 @@ describe('AuthService.routeAuth local registration', () => {
         'firefox'
       )
     ).rejects.toThrow(/plus sign is not allowed/);
+  });
+
+  it('reserves emailed invitations for the named recipient', async () => {
+    const { service, organizationService } = build();
+    const invite = { email: 'other@example.test', orgId: 'org-9', role: 'ADMIN' as const, id: 'inv-1' };
+    await service.routeAuth(Provider.LOCAL, registration(), '1.2.3.4', 'firefox', invite);
+    expect(organizationService.addUserToOrg).not.toHaveBeenCalled();
   });
 
   it('joins the invited organization when the signup carried an invite', async () => {
@@ -295,6 +300,9 @@ describe('AuthService.routeAuth local login', () => {
 });
 
 describe('AuthService.routeAuth through an external provider', () => {
+  beforeEach(async () => {
+    await ioRedis.set('providerToken:GITHUB:tok', 'provider-token');
+  });
   const providerBody = () =>
     Object.assign(new CreateOrgUserDto(), {
       providerToken: 'tok',
@@ -372,7 +380,7 @@ describe('AuthService.routeAuth through an external provider', () => {
       'firefox'
     );
 
-    expect(postRegistration).toHaveBeenCalledWith('tok', 'org-1');
+    expect(postRegistration).toHaveBeenCalledWith('provider-token', 'org-1');
   });
 
   it('still registers the user when the post-registration hook fails', async () => {
@@ -433,58 +441,59 @@ describe('AuthService.getOrgFromCookie', () => {
 
 describe('AuthService password reset', () => {
   it('says nothing about an address that has no account', async () => {
-    const { service, notificationService } = build();
+    const { service, emailService } = build();
 
     await expect(service.forgot('nobody@b.c')).resolves.toBe(false);
-    expect(notificationService.sendEmail).not.toHaveBeenCalled();
+    expect(emailService.sendEmailSync).not.toHaveBeenCalled();
   });
 
   it('refuses to reset a password owned by an external provider', async () => {
-    const { service, userService, notificationService } = build();
+    const { service, userService, emailService } = build();
     userService.getUserByEmail.mockResolvedValue(
       activeUser({ providerName: Provider.GITHUB })
     );
 
     await expect(service.forgot('a@b.c')).resolves.toBe(false);
-    expect(notificationService.sendEmail).not.toHaveBeenCalled();
+    expect(emailService.sendEmailSync).not.toHaveBeenCalled();
   });
 
   it('emails a reset link that expires in twenty minutes', async () => {
-    const { service, userService, notificationService } = build();
+    const { service, userService, emailService } = build();
     userService.getUserByEmail.mockResolvedValue(activeUser());
 
     await service.forgot('a@b.c');
 
-    const [to, subject, body] = notificationService.sendEmail.mock.calls[0];
+    const [to, subject, body] = emailService.sendEmailSync.mock.calls[0];
     expect(to).toBe('a@b.c');
     expect(subject).toBe('Reset your password');
     expect(body).toContain('/auth/forgot/');
     expect(body).toContain('expire in 20 minutes');
   });
 
-  it('refuses a reset token that has expired', () => {
+  it('rejects expired links, sessions and malformed reset tokens', async () => {
     const { service, userService } = build();
-    const token = AuthChecker.signJWT({
-      id: 'u1',
-      expires: '2020-01-01 00:00:00',
-    });
-
-    expect(service.forgotReturn({ token, password: 'new-one' } as never)).toBe(
-      false
-    );
+    const user = activeUser();
+    userService.getUserById.mockResolvedValue(user);
+    for (const token of [
+      AuthChecker.signJWT({ id: 'u1', expires: '2020-01-01 00:00:00' }),
+      issueAccountToken(user as never, 'session'),
+      'invalid',
+    ]) {
+      expect(await service.forgotReturn({ token, password: 'new-one' } as never)).toBe(false);
+    }
     expect(userService.updatePassword).not.toHaveBeenCalled();
   });
 
-  it('sets the new password for a live reset token', () => {
+  it('binds a reset link to the current password and the recipient', async () => {
     const { service, userService } = build();
-    const token = AuthChecker.signJWT({
-      id: 'u1',
-      expires: '2999-01-01 00:00:00',
-    });
-
-    service.forgotReturn({ token, password: 'new-one' } as never);
-
-    expect(userService.updatePassword).toHaveBeenCalledWith('u1', 'new-one');
+    const user = activeUser();
+    const token = issueAccountToken(user as never, 'password-reset');
+    userService.getUserById.mockResolvedValue(user);
+    await service.forgotReturn({ token, password: 'new-one' } as never);
+    expect(userService.updatePassword).toHaveBeenCalledWith('u1', 'new-one', user.password);
+    userService.getUserById.mockResolvedValue(activeUser());
+    expect(await service.forgotReturn({ token, password: 'another' } as never)).toBe(false);
+    expect(userService.updatePassword).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -554,11 +563,10 @@ describe('AuthService.resendActivationEmail', () => {
     userService.getUserByEmail.mockResolvedValue(activeUser({ activated: false }));
 
     await expect(service.resendActivationEmail('a@b.c')).resolves.toBe(true);
-    expect(emailService.sendEmail).toHaveBeenCalledWith(
+    expect(emailService.sendEmailSync).toHaveBeenCalledWith(
       'a@b.c',
       'Activate your account',
-      expect.stringContaining('/auth/activate/'),
-      'top'
+      expect.stringContaining('/auth/activate/')
     );
   });
 });
@@ -585,7 +593,7 @@ describe('AuthService.checkExists', () => {
 
     await expect(
       service.checkExists('github', 'code', 'postiz://callback')
-    ).resolves.toEqual({ token: 'provider-token' });
+    ).resolves.toEqual({ token: expect.stringMatching(/^[a-zA-Z0-9]{64}$/) });
   });
 
   it('skips the state check on an unsecured instance', async () => {
@@ -593,7 +601,7 @@ describe('AuthService.checkExists', () => {
     vi.stubEnv('NOT_SECURED', 'true');
 
     await expect(service.checkExists('github', 'code')).resolves.toEqual({
-      token: 'provider-token',
+      token: expect.stringMatching(/^[a-zA-Z0-9]{64}$/),
     });
   });
 

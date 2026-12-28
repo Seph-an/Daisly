@@ -29,6 +29,8 @@ import {
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useParams } from 'next/navigation';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { accountHeaders } from '@gitroom/helpers/utils/custom.fetch.func';
+import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import {
   Message as CopilotMessage,
   TextMessage,
@@ -42,6 +44,7 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 
 export const AgentChat: FC = () => {
+  const user = useUser();
   const { backendUrl } = useVariables();
   const params = useParams<{ id: string }>();
   const { properties } = useContext(PropertiesContext);
@@ -51,6 +54,7 @@ export const AgentChat: FC = () => {
     <CopilotKit
       {...(params.id === 'new' ? {} : { threadId: params.id })}
       credentials="include"
+      headers={accountHeaders(user)}
       runtimeUrl={backendUrl + '/copilot/agent'}
       useSingleEndpoint={true}
       showDevConsole={false}

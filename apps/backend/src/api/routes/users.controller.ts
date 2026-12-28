@@ -1,4 +1,7 @@
-import { billingEnforced, daislyBillingEnabled } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
+import {
+  billingEnforced,
+  daislyBillingEnabled,
+} from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import {
   Body,
   Controller,
@@ -93,7 +96,15 @@ export class UsersController {
     const impersonate = req.cookies.impersonate || req.headers.impersonate;
     // @ts-ignore
     return {
-      ...user,
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      lastName: user.lastName,
+      providerName: user.providerName,
+      timezone: user.timezone,
+      timezoneName: user.timezoneName,
+      isSuperAdmin: user.isSuperAdmin,
+      createdAt: user.createdAt,
       orgId: organization.id,
       organizationName: organization.name,
       daislyBilling: daislyBillingEnabled(organization.id),
@@ -117,13 +128,14 @@ export class UsersController {
         : organization?.isTrailing,
       allowTrial: organization?.allowTrial,
       streakSince: organization?.streakSince || null,
-      publicApi:
-        // @ts-ignore
+      publicApi: impersonate
+        ? ''
+        : // @ts-ignore
         organization?.users[0]?.role === 'SUPERADMIN' ||
-        // @ts-ignore
-        organization?.users[0]?.role === 'ADMIN'
-          ? organization?.apiKey
-          : '',
+          // @ts-ignore
+          organization?.users[0]?.role === 'ADMIN'
+        ? organization?.apiKey
+        : '',
     };
   }
 
@@ -219,9 +231,10 @@ export class UsersController {
   @Post('/personal')
   async changePersonal(
     @GetUserFromRequest() user: User,
+    @GetOrgFromRequest() org: Organization,
     @Body() body: UserDetailDto
   ) {
-    return this._userService.changePersonal(user.id, body);
+    return this._userService.changePersonal(user.id, org.id, body);
   }
 
   @Get('/email-notifications')
@@ -247,8 +260,15 @@ export class UsersController {
 
   @Post('/api-key/rotate')
   @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
-  async rotateApiKey(@GetOrgFromRequest() organization: Organization) {
-    return this._orgService.updateApiKey(organization.id);
+  async rotateApiKey(
+    @GetOrgFromRequest() organization: Organization,
+    @Req() req: Request
+  ) {
+    if (req.cookies.impersonate || req.headers.impersonate) {
+      throw new HttpException('Forbidden', 403);
+    }
+    const { apiKey } = await this._orgService.updateApiKey(organization.id);
+    return { apiKey };
   }
 
   @Get('/subscription')
@@ -279,11 +299,9 @@ export class UsersController {
       return response.status(200).json({ id: null });
     }
 
-    const addedOrg = await this._orgService.addUserToOrg(
-      user.id,
-      getOrgFromCookie.id,
-      getOrgFromCookie.orgId,
-      getOrgFromCookie.role
+    const addedOrg = await this._authService.acceptInvite(
+      user,
+      getOrgFromCookie
     );
 
     response.status(200).json({
@@ -294,11 +312,15 @@ export class UsersController {
   @Get('/organizations')
   async getOrgs(@GetUserFromRequest() user: User) {
     return (await this._orgService.getOrgsByUserId(user.id))
-      .filter((f) => !f.users[0].disabled)
+      .filter((f) =>
+        f.users.some((member) => member.userId === user.id && !member.disabled)
+      )
       .map((p) => ({
         id: p.id,
         name: p.name,
-        users: p.users,
+        users: p.users
+          .filter((member) => member.userId === user.id && !member.disabled)
+          .map(({ role, disabled }) => ({ role, disabled })),
         subscription: p.subscription,
       }));
   }
@@ -310,20 +332,21 @@ export class UsersController {
     @Res({ passthrough: true }) response: Response,
     @Req() req: Request
   ) {
+    if (typeof id !== 'string' || !id) {
+      throw new HttpException('Invalid organization', 400);
+    }
+    const userOrg = await this._orgService.getUserOrgByOrganization(
+      user.id,
+      id
+    );
+    if (!userOrg || userOrg.disabled) {
+      throw new HttpException('Invalid organization', 400);
+    }
     // While impersonating, the org is pinned to the impersonated
     // UserOrganization row and `showorg` is never read, so move the
     // impersonation to the requested org instead.
     const impersonate = req.cookies.impersonate || req.headers.impersonate;
     if (impersonate && user.isSuperAdmin) {
-      const userOrg = await this._orgService.getUserOrgByOrganization(
-        user.id,
-        id
-      );
-
-      if (!userOrg || userOrg.disabled) {
-        throw new HttpException('Invalid organization', 400);
-      }
-
       response.cookie('impersonate', userOrg.id, {
         domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
         ...(!process.env.NOT_SECURED

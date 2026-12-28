@@ -1,18 +1,18 @@
 'use client';
 
+import Link from 'next/link';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { FormProvider, SubmitHandler, useForm } from 'react-hook-form';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { Button } from '@gitroom/react/form/button';
 import { Input } from '@gitroom/react/form/input';
 import { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
 
 type ResendInputs = {
   email: string;
 };
 
-type ResendStatus = 'idle' | 'sent' | 'already_activated';
+type ResendStatus = 'idle' | 'sent';
 
 const COOLDOWN_SECONDS = 60;
 
@@ -26,7 +26,7 @@ export function Activate() {
 
   useEffect(() => {
     if (cooldown <= 0) return;
-    
+
     const timer = setInterval(() => {
       setCooldown((prev) => prev - 1);
     }, 1000);
@@ -50,11 +50,11 @@ export function Activate() {
       if (result.success) {
         setStatus('sent');
         setCooldown(COOLDOWN_SECONDS);
-      } else if (result.message === 'Account is already activated') {
-        setStatus('already_activated');
       } else {
         form.setError('email', {
-          message: result.message || t('failed_to_resend', 'Failed to resend activation email'),
+          message:
+            result.message ||
+            t('failed_to_resend', 'Failed to resend activation email'),
         });
       }
     } catch (e) {
@@ -90,8 +90,8 @@ export function Activate() {
           <div className="flex flex-col gap-4">
             <div className="text-green-400">
               {t(
-                'activation_email_sent',
-                'Activation email has been sent! Please check your inbox.'
+                'activation_email_if_pending',
+                'If your account needs activation, check your inbox for a link.'
               )}
             </div>
             {cooldown > 0 ? (
@@ -107,23 +107,12 @@ export function Activate() {
               </Button>
             )}
           </div>
-        ) : status === 'already_activated' ? (
-          <div className="flex flex-col gap-4">
-            <div className="text-green-400">
-              {t(
-                'account_already_activated',
-                'Great news! Your account is already activated.'
-              )}
-            </div>
-            <Link href="/auth/login">
-              <Button className="rounded-[10px] !h-[52px] w-full">
-                {t('go_to_login', 'Go to Login')}
-              </Button>
-            </Link>
-          </div>
         ) : (
           <FormProvider {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+            <form
+              onSubmit={form.handleSubmit(onSubmit)}
+              className="flex flex-col gap-4"
+            >
               <Input
                 label={t('label_email', 'Email')}
                 translationKey="label_email"
@@ -138,20 +127,21 @@ export function Activate() {
                 disabled={cooldown > 0}
               >
                 {cooldown > 0
-                  ? `${t('resend_available_in', 'You can resend in')} ${cooldown}s`
+                  ? `${t(
+                      'resend_available_in',
+                      'You can resend in'
+                    )} ${cooldown}s`
                   : t('resend_activation_email', 'Resend Activation Email')}
               </Button>
             </form>
           </FormProvider>
         )}
-        {status !== 'already_activated' && (
-          <p className="mt-4 text-sm text-textColor">
-            {t('already_activated', 'Already activated?')}&nbsp;
-            <Link href="/auth/login" className="underline cursor-pointer">
-              {t('sign_in', 'Sign In')}
-            </Link>
-          </p>
-        )}
+        <p className="mt-4 text-sm text-textColor">
+          {t('already_activated', 'Already activated?')}&nbsp;
+          <Link href="/auth/login" className="underline cursor-pointer">
+            {t('sign_in', 'Sign In')}
+          </Link>
+        </p>
       </div>
     </div>
   );

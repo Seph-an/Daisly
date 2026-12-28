@@ -31,6 +31,7 @@ async function start() {
         'Authorization',
         'auth',
         'showorg',
+        'x-daisly-context',
         'impersonate',
         'x-postiz-org',
         'x-postiz-include-deleted',

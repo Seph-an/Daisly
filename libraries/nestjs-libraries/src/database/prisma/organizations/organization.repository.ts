@@ -1,6 +1,6 @@
 import { billingEnforced, effectiveDaislySubscription } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/daisly-entitlement';
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
-import { Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
+import { Prisma, Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
@@ -79,6 +79,8 @@ export class OrganizationRepository {
   getUserOrgByOrganization(userId: string, organizationId: string) {
     return this._userOrg.model.userOrganization.findUnique({
       where: {
+        organization: { deletedAt: null },
+        disabled: false,
         userId_organizationId: {
           userId,
           organizationId,
@@ -96,7 +98,10 @@ export class OrganizationRepository {
       where: {
         organizationId: orgId,
         disabled: false,
+        role: { in: [Role.SUPERADMIN, Role.ADMIN] },
+        organization: { deletedAt: null },
         user: {
+          activated: true,
           isSuperAdmin: true,
           deletedAt: null,
         },
@@ -124,6 +129,9 @@ export class OrganizationRepository {
     return this._userOrg.model.userOrganization.findFirst({
       where: {
         id,
+        disabled: false,
+        user: { activated: true, deletedAt: null },
+        organization: { deletedAt: null },
       },
       select: {
         user: true,
@@ -139,6 +147,7 @@ export class OrganizationRepository {
             },
             subscription: {
               select: {
+                createdAt: true,
                 subscriptionTier: true,
                 totalChannels: true,
                 isLifetime: true,
@@ -153,6 +162,9 @@ export class OrganizationRepository {
   getImpersonateUser(name: string) {
     return this._userOrg.model.userOrganization.findMany({
       where: {
+        disabled: false,
+        user: { activated: true, deletedAt: null },
+        organization: { deletedAt: null },
         OR: [
           {
             organizationId: {
@@ -278,6 +290,7 @@ export class OrganizationRepository {
             userId,
           },
           select: {
+            userId: true,
             disabled: true,
             role: true,
           },
@@ -438,42 +451,36 @@ export class OrganizationRepository {
       return false;
     }
 
-    const checkForSubscription =
-      await this._organization.model.organization.findFirst({
-        where: {
-          id: orgId,
-        },
-        select: {
-          subscription: true,
-        },
-      });
-
+    const organization = await this._organization.model.organization.findFirst({
+      where: { id: orgId, deletedAt: null },
+      select: { subscription: { select: { subscriptionTier: true } } },
+    });
     if (
-      billingEnforced(orgId) &&
-      checkForSubscription?.subscription?.subscriptionTier ===
-        SubscriptionTier.STANDARD
+      !organization ||
+      (billingEnforced(orgId) &&
+        organization.subscription?.subscriptionTier === SubscriptionTier.STANDARD)
     ) {
       return false;
     }
 
-    const create = await this._userOrg.model.userOrganization.create({
-      data: {
-        role,
-        userId,
-        organizationId: orgId,
-      },
-    });
-
-    await this._user.model.user.update({
-      where: {
-        id: userId,
-      },
-      data: {
-        inviteId: id,
-      },
-    });
-
-    return create;
+    // The unique redemption and new membership commit together. Keep the legacy
+    // inviteId lookup above for links redeemed before this change.
+    const redemption = `team-invite:${orgId}:${id}`;
+    try {
+      const updated = await this._organization.model.organization.update({
+        where: { id: orgId, deletedAt: null },
+        data: {
+          usedCodes: { create: { id: redemption, code: redemption } },
+          users: { create: { role, userId } },
+        },
+        select: { users: { where: { userId } } },
+      });
+      return updated.users[0];
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError &&
+        ['P2002', 'P2025'].includes(error.code)) return false;
+      throw error;
+    }
   }
 
   async createOrgAndUser(

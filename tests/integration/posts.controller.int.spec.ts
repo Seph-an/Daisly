@@ -282,9 +282,12 @@ describe('PostsController (integration)', () => {
 
     const response = await request(app.getHttpServer())
       .get('/posts/group/other-group')
-      .expect(200);
-
-    expect(response.body.posts).toEqual([]);
+      .expect(404);
+    const missing = await request(app.getHttpServer())
+      .get('/posts/group/nonexistent-group')
+      .expect(404);
+    expect(response.body).toEqual(missing.body);
+    expect(response.body).not.toHaveProperty('posts');
   });
 
   it('moves a queued post to a new date', async () => {

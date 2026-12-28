@@ -15,6 +15,7 @@ const ModeComponent = dynamic(
 import clsx from 'clsx';
 import dynamic from 'next/dynamic';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { accountHeaders } from '@gitroom/helpers/utils/custom.fetch.func';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { usePathname, useSearchParams } from 'next/navigation';
 import useSWR from 'swr';
@@ -60,13 +61,15 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
     setMenuOpen(false);
   }, [pathname]);
   const load = useCallback(async (path: string) => {
-    return await (await fetch(path)).json();
+    const response = await fetch(path);
+    if (!response.ok) throw new Error('Unable to verify the current account');
+    return response.json();
   }, []);
   const { data: user, mutate } = useSWR('/user/self', load, {
     // set before anything renders a date in the user's timezone
     onSuccess: (data) => setUserTimezone(data?.timezoneName),
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
+    revalidateOnFocus: true,
+    revalidateOnReconnect: true,
     revalidateIfStale: false,
     refreshWhenOffline: false,
     refreshWhenHidden: false,
@@ -84,6 +87,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
     <ContextWrapper user={user}>
       <CopilotKit
         credentials="include"
+        headers={accountHeaders(user)}
         runtimeUrl={backendUrl + '/copilot/chat'}
         useSingleEndpoint={true}
         showDevConsole={false}
