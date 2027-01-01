@@ -48,6 +48,18 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <html lang={language}>
       <head>
         <link rel="icon" href="/favicon.ico?v=daisly" sizes="any" />
+        <Script id="daisly-google-tag-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = window.gtag || function() { window.dataLayer.push(arguments); };
+            window.gtag('js', new Date());
+          `}
+        </Script>
+        <Script
+          async
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-P2PJ9Z66"
+          strategy="afterInteractive"
+        />
         {!!process.env.DATAFAST_WEBSITE_ID && (
           <Script
             data-website-id={process.env.DATAFAST_WEBSITE_ID}
