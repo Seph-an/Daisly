@@ -4,7 +4,7 @@ services:
   daisly:
     mem_limit: 3g
     cpus: "2"
-    image: ghcr.io/seph-an/daisly@sha256:570bb4cafb728e26e9f33eaec8ae75052ef5d962743bcfcad6308c07912fe565
+    image: ghcr.io/seph-an/daisly@sha256:5e47da27821698797d249d754f5e2fadb206dc2ca8c054ff0372aa006b639ae6
     restart: unless-stopped
     expose: ["5000"]
     environment:
